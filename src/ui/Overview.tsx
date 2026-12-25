@@ -1,9 +1,17 @@
 import {
-  BookOpen, Brain, ChartNoAxesColumnIncreasing, ChevronRight,
-  Layers, Lightbulb, MessageCircleMore, SquareCheck, Users,
+  BookOpen,
+  Brain,
+  ChartNoAxesColumnIncreasing,
+  ChevronRight,
+  Layers,
+  Lightbulb,
+  MessageCircleMore,
+  SquareCheck,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import type { Section, Skin } from '../themes/skin'
+import { localDay, stamp, type RecordItem, type Thread } from '../model'
 
 interface Panel {
   id: Section
@@ -12,54 +20,41 @@ interface Panel {
   icon: LucideIcon
   empty: string
 }
-
 const panels: readonly Panel[] = [
   { id: 'tasks', title: '今日待办', unit: '项', icon: SquareCheck, empty: '今日暂无待办' },
   { id: 'chats', title: '最近对话', unit: '条', icon: MessageCircleMore, empty: '暂无对话记录' },
   { id: 'projects', title: '活跃项目', unit: '个', icon: Layers, empty: '暂无活跃项目' },
   { id: 'ideas', title: '灵感草稿', unit: '条', icon: Lightbulb, empty: '还没有灵感草稿' },
-  { id: 'people', title: '关键联系人', unit: '位', icon: Users, empty: '还没有联系人' },
+  { id: 'network', title: '联系人', unit: '位', icon: Users, empty: '还没有联系人' },
   { id: 'memory', title: '记忆更新', unit: '条', icon: Brain, empty: '暂无记忆更新' },
 ]
-
 const metrics = [
-  { title: '待办', icon: SquareCheck },
-  { title: '活跃项目', icon: Layers },
-  { title: '新增记忆', icon: BookOpen },
-  { title: '关键联系人', icon: Users },
-]
+  { title: '待办', icon: SquareCheck, id: 'tasks' },
+  { title: '活跃项目', icon: Layers, id: 'projects' },
+  { title: '新增记忆', icon: BookOpen, id: 'memory' },
+  { title: '联系人', icon: Users, id: 'network' },
+] as const
 
-function Summary() {
-  return (
-    <section className="summary metal-rim" aria-label="今日总览">
-      <h2><ChartNoAxesColumnIncreasing />今日总览</h2>
-      {metrics.map(({ title, icon: Icon }) => (
-        <div key={title} className="metric"><Icon /><span>{title}</span><b>0</b></div>
-      ))}
-    </section>
-  )
+interface Props {
+  skin: Skin
+  entries: RecordItem[]
+  threads: Thread[]
+  onSelect: (page: Section) => void
+  edit: (r: RecordItem) => void
+  openThread: (id: string) => void
 }
 
-function OverviewCard({ panel, skin }: { panel: Panel; skin: Skin }) {
-  const Icon = panel.icon
-  const art = skin.art.empty[panel.id]
-  return (
-    <section className="panel metal-rim" aria-labelledby={panel.id} data-panel={panel.id}>
-      <header>
-        <Icon />
-        <h2 id={panel.id}>{panel.title}</h2>
-        <span className="count">0 {panel.unit}</span>
-        <button>查看全部<ChevronRight /></button>
-      </header>
-      <div className="empty-panel">
-        {art && <img className="panel-illustration" src={art} alt="" />}
-        <p>{panel.empty}</p>
-      </div>
-    </section>
-  )
-}
-
-export function Overview({ skin }: { skin: Skin }) {
+export function Overview({ skin, onSelect, entries, threads, edit, openThread }: Props) {
+  const today = localDay()
+  const forPanel = (id: Section) =>
+    id === 'chats'
+      ? threads
+      : entries.filter((r) => {
+          if (r.section !== id) return false
+          if (id === 'tasks') return !r.marked && r.date === today
+          if (id === 'projects') return r.tag === '进行中'
+          return true
+        })
   return (
     <main className="overview">
       <header className="masthead">
@@ -70,9 +65,57 @@ export function Overview({ skin }: { skin: Skin }) {
           <p>{skin.subtitle}</p>
         </div>
       </header>
-      <Summary />
+      <section className="summary" aria-label="今日总览">
+        <h2>
+          <ChartNoAxesColumnIncreasing />
+          今日总览
+        </h2>
+        {metrics.map(({ title, icon: Icon, id }) => (
+          <button key={title} onClick={() => onSelect(id)}>
+            <Icon />
+            <span>{title}</span>
+            <b>{forPanel(id).length}</b>
+          </button>
+        ))}
+      </section>
       <div className="panels">
-        {panels.map(panel => <OverviewCard key={panel.id} skin={skin} panel={panel} />)}
+        {panels.map(({ title, icon: Icon, empty, id, unit }) => {
+          const rows = forPanel(id)
+          const illustration = skin.art.empty[id]
+          return (
+            <section className="panel" key={id}>
+              <header>
+                <Icon />
+                <h2>{title}</h2>
+                <small>
+                  {rows.length} {unit}
+                </small>
+                <button className="text-link" onClick={() => onSelect(id)}>
+                  查看全部
+                  <ChevronRight />
+                </button>
+              </header>
+              {rows.length ? (
+                <div className="mini-list">
+                  {rows.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => ('messages' in item ? openThread(item.id) : edit(item))}
+                    >
+                      <span>{item.title}</span>
+                      <small>{'messages' in item ? stamp(item.updated) : item.tag}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-panel">
+                  {illustration ? <img src={illustration} alt="" /> : <Icon />}
+                  <span>{empty}</span>
+                </div>
+              )}
+            </section>
+          )
+        })}
       </div>
       {skin.art.footer && <img className="overview-illustration" src={skin.art.footer} alt="" />}
     </main>

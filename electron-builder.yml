@@ -1,8 +1,8 @@
-appId: local.cabinet.workspace
-productName: The Cabinet
+appId: local.cabinet.codexvibe
+productName: The Cabinet - Codex Vibe
 asar: true
 directories:
-  output: release
+  output: release/experiment
 files:
   - dist/**/*
   - electron/**/*
@@ -12,7 +12,7 @@ win:
   icon: build/icon.ico
   target: portable
 portable:
-  artifactName: The Cabinet.exe
+  artifactName: The Cabinet - Codex Vibe.exe
 mac:
   icon: build/icon.icns
   target: dmg

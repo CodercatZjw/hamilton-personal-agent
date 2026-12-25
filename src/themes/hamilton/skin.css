@@ -1,8 +1,42 @@
-/* Hamilton visual identity. Other skins can replace this file and art folder. */
+@import '@fontsource-variable/noto-sans-sc';
+@import '@fontsource-variable/noto-serif-sc';
+@import '@fontsource/libre-baskerville/latin-400.css';
+@import '@fontsource/libre-baskerville/latin-400-italic.css';
+
+/* Skin palette, materials and type. Component layout has no asset paths. */
 :root {
-  --navy: #040d18; --navy-2: #071524; --panel: rgba(7, 21, 35, .88);
-  --gold: #d8a94e; --gold-bright: #f0c768; --gold-dim: #9d7434;
-  --ink: #e9edf0; --muted: #97a7b7; --line: rgba(219, 170, 78, .42);
-  --serif: "Libre Baskerville", Georgia, serif; --sans: "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
-  --skin-grain: url("./themes/hamilton/art/grain.png");
+  color-scheme: dark;
+  --navy: #060e19;
+  --navy-2: #0a1624;
+  --panel: #0d1b2b;
+  --raised: #142438;
+  --dialog: #0c192a;
+  --gold: #dcb477;
+  --gold-bright: #f9d890;
+  --gold-dim: #91693d;
+  --solid: linear-gradient(115deg, #ffe1a0, #edbb69 85%);
+  --solid-ink: #2a2013;
+  --ink: #f0efe9;
+  --body: #d6dee8;
+  --muted: #9baec1;
+  --subtle: #8195aa;
+  --line: #b98e5373;
+  --rule: #869fb333;
+  --grid: #819eb746;
+  --dot: #83c9b2;
+  --danger: #f09586;
+  --shadow: #01060e66;
+  --soft: #ffe4ad0b;
+  --selected: linear-gradient(100deg, #b07b3a44, #f0c38212);
+  --shine: radial-gradient(ellipse at 67% 10%, #1a355144, transparent 65%);
+  --skin-grain: url('./art/grain.png');
+  --serif: 'Libre Baskerville', Georgia, serif;
+  --display: 'Noto Serif SC Variable', 'Songti SC', 'SimSun', serif;
+  --sans: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif;
+  --radius: 12px;
+  --card-gold: #e6b668;
+  --card-blue: #86b6e2;
+  --card-green: #85c8b4;
+  --card-violet: #ba9fd7;
+  --card-rose: #d99089;
 }

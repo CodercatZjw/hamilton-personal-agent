@@ -1,4 +1,16 @@
-export type Section = 'tasks' | 'chats' | 'projects' | 'ideas' | 'people' | 'memory'
+export type Section =
+  | 'overview'
+  | 'workspace'
+  | 'tasks'
+  | 'schedule'
+  | 'chats'
+  | 'projects'
+  | 'ideas'
+  | 'memory'
+  | 'network'
+  | 'resources'
+  | 'knowledge'
+export type LibrarySection = Exclude<Section, 'workspace' | 'overview' | 'chats'>
 
 /** Visual identity only. Dashboard structure and future user data stay in the UI layer. */
 export interface Skin {
@@ -17,6 +29,7 @@ export interface Skin {
     readonly sidebar?: string
     readonly footer?: string
     readonly conversation?: string
+    readonly board?: string
     readonly empty: Partial<Record<Section, string>>
   }
 }

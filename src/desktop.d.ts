@@ -4,5 +4,6 @@ interface Window {
     close: () => void
     minimize: () => void
     zoom: () => void
+    onBoardExport: (handle: (status: string) => void) => () => void
   }
 }

@@ -1,21 +1,11 @@
-# 皮肤开发
+# 为工作台新增皮肤
 
-这个工作台把页面布局和主题视觉分开。导航、总览、空状态和右侧参谋栏由 `src/ui/` 渲染。每套主题在 `src/themes/<主题名>/` 提供自己的视觉配置，不含账号、任务或历史对话数据。
+布局与皮肤分开维护。运行时的个人资料和所在页面不属于皮肤。实验版的皮肤在构建时选择。
 
-## 新增一套皮肤
+1. 参照 `src/themes/hamilton/` 新建目录，包含 `index.ts`、`skin.css` 和本地素材。
+2. 在入口导入皮肤样式，导出符合 `src/themes/skin.ts` 中 `Skin` 接口的对象。替换标题、副标题、参谋名称、角色和两种头像。
+3. 配置 `art.board` 作为空白白板插画，`art.conversation` 作为参谋徽记。导航插画、月桂、总览背景与各分区插图均可省略。六个分区使用 `tasks`、`chats`、`projects`、`ideas`、`network` 和 `memory` 作为键。
+4. 复制当前皮肤的 CSS 变量清单，调整文字、画布、分隔线、浮层、阴影、按钮及五种卡片颜色。建议保证正文、图标和选中态均有足够对比度。纹理路径相对于本目录的 CSS 文件。
+5. 在 `src/themes/active.ts` 将唯一的导出指向新目录，然后运行 `npm start`。
 
-1. 在 `src/themes/` 下新建一个目录，例如 `src/themes/renaissance/`。
-2. 在目录中新增 `index.ts`、`skin.css` 和自己的 `art/` 素材。
-3. 导出符合 `src/themes/skin.ts` 中 `Skin` 类型的默认对象。
-4. 给新主题设置自己的显示名称、副标题、参谋名称和角色，以及头像、主视觉和可选插画。六个空状态插画可按需提供。
-5. 在 `index.ts` 导入该目录下的 `skin.css`。
-6. 修改 `src/themes/active.ts`，将导出项指向新目录。
-7. 运行 `npm install` 后使用 `npm run start` 查看本地桌面窗口，或者运行 `npm run package:win` 生成 Windows 便携版。
-
-样式用自己的 `skin.css` 定义 `--navy`、`--panel`、`--gold`、`--gold-bright`、`--gold-dim`、`--ink`、`--muted`、`--line`、`--serif` 和 `--sans`。可选的 `--skin-grain` 可设为皮肤目录的纹理背景。
-
-Vite 会把皮肤图片、插画和纹理包含进构建产物。主题切换只需选择对应的皮肤入口，不改动页面组件，不需要任何线上服务。
-
-## 跨平台打包
-
-代码采用 Electron、React 和 Vite。日常页面代码和皮肤资源可以跨平台共用。正式应用包应在相应桌面操作系统上生成，可在 macOS 上生成 DMG，或在 Linux 上生成 AppImage。Windows 使用 `npm run package:win`。建议在目标操作系统上构建该系统的应用包。
+平台应用图标独立于皮肤。若需更换，可替换 `build/icon.png` 并运行 `npm run icons`。

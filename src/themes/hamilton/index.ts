@@ -12,7 +12,8 @@ import tasks from './art/tasks.svg'
 import chats from './art/chats.svg'
 import projects from './art/projects.svg'
 import ideas from './art/ideas.svg'
-import people from './art/people.svg'
+import network from './art/people.svg'
+import board from './art/stationery.svg'
 import memory from './art/memory.svg'
 
 const hamilton: Skin = {
@@ -23,8 +24,16 @@ const hamilton: Skin = {
   agentRole: '你的个人 AI 参谋',
   sidebarMotto: ['THE', 'CABINET', 'OF MY', 'AI AGENT'],
   art: {
-    avatar, portrait, brand, heading, masthead, sidebar, footer, conversation,
-    empty: { tasks, chats, projects, ideas, people, memory },
+    avatar,
+    portrait,
+    brand,
+    heading,
+    masthead,
+    sidebar,
+    footer,
+    conversation,
+    board,
+    empty: { tasks, chats, projects, ideas, network, memory },
   },
 }
 

@@ -1,37 +1,52 @@
-# The Cabinet · Hamilton 主题工作台
+# The Cabinet · Codex Vibe 实验版
 
-本地桌面 UI 原型。使用 Electron + React + Vite 构建，保留总览布局、导航、主题头像和桌面窗口边框。任务、项目、对话、联系人和记忆均显示空状态，不保存或请求个人数据。
+面向个人 Agent 的跨平台桌面工作台，默认使用 Hamilton 皮肤。实验分支为 `experiment/codex-vibe-workbench`。启动后是一张空白白板，以下示意图中的素材仅用于展示布局。
 
-![The Cabinet UI preview](docs/preview.png)
+![白板上的便签、图片和附件示例](docs/preview.png)
 
-## 本机开发
+## 在白板上整理内容
 
-需要 Node.js 22.12 或更高版本。
+- 双击空白处或按 `N` 新建便签。拖入文件、图片或选中的文字，也可以从剪贴板粘贴。
+- 拖动卡片标题栏移动卡片，拖右下角调整尺寸。选中卡片后可以换颜色、复制，也可以将文字整理为待办、灵感或知识条目。
+- 图片支持展开预览。小于等于 512 KiB 的常用文本文件会尝试按 UTF-8 读取。其他文件以附件卡片呈现，可以添加备注并另存原件。
+- 在空白处拖动平移，按住 `Ctrl` 或 `⌘` 并滚动缩放。按 `0` 把全部卡片拉回视野。右上角的专注模式可以收起两侧栏。
+- 使用 `Ctrl+Z` 撤销，`Ctrl+Y` 或 `Ctrl+Shift+Z` 重做。输入框内使用原生文本编辑快捷键。
+
+**默认仅保留本次会话。** 需要留存白板时，在工作台按 `Ctrl+S` 或点击右上角的保存图标。选择位置后，卡片文字、尺寸、布局及原始附件会一起写入本地 `.cabinet` 文件。下次可拖回白板或点击“导入文件”。导入已有内容的白板时会追加卡片。分享文件前请留意它包含原始附件。
+
+## 其他页面
+
+| 页面 | 实验版中的操作 |
+| --- | --- |
+| 总览 | 查看会话内的待办、近期对话、项目、灵感、联系人和记忆 |
+| 待办、定时任务 | 标记完成、填写日期与重复周期、暂停或恢复安排。不会在后台执行或触发通知 |
+| 记忆 | 记录偏好、事实、目标和背景，仅供界面预览 |
+| 对话 | 右侧参谋栏与全部对话共用本地草稿，可以把消息放到工作台或摘录到知识页 |
+| 项目、Ideas & 思考 | 管理状态和进度，随手记录灵感、问题和假设 |
+| 社交网络、资源渠道 | 记录联系人、联系方式、信息来源和链接 |
+| 零碎知识与数据 | 分类整理数据、摘录、对话洞见、Intelligent UI 和其他片段 |
+
+点击顶部搜索框或按 `Ctrl+K` 查找卡片、记录和对话。macOS 可使用 `⌘` 替代 `Ctrl`。
+
+当前没有连接模型、云端记忆或外部服务。输入消息后仅形成会话草稿。除手动导出的白板外，其他页面中的内容和对话不会在重启后保留，也不会写入白板文件。需要将某条记录带走时，请先把文字放到白板上再导出。
+
+[空白工作台](docs/workbench.png) · [总览](docs/overview.png) · [全部对话](docs/chats.png) · [零碎知识与数据](docs/knowledge.png)
+
+## 本地开发与打包
+
+使用 Node.js 22.12 及以上版本。应用以 Electron 加载本地静态资源，开发预览也不需要启动网站。
 
 ```sh
-npm install
-npm run start
+npm ci
+npm start
 ```
 
-UI 在 Electron 桌面窗口内加载本地构建，不启动或发布网站。
+在目标系统上运行相应打包命令。产物位于 `release/experiment/`，Windows 便携版名称为 `The Cabinet - Codex Vibe.exe`。实验版的应用标识和数据目录独立于常规版。
 
-## 生成桌面应用
+| 系统 | 命令 |
+| --- | --- |
+| Windows x64 | `npm run package:win` |
+| macOS | `npm run package:mac` |
+| Linux | `npm run package:linux` |
 
-Windows 便携应用输出在 `release/The Cabinet.exe`。macOS DMG 和 Linux AppImage 输出在 `release/`。建议在目标操作系统上构建该系统的应用包。
-
-```sh
-# Windows
-npm run package:win
-
-# macOS
-npm run package:mac
-
-# Linux
-npm run package:linux
-```
-
-## 更换皮肤
-
-页面布局和主题已拆分。Hamilton 主题资源位于 `src/themes/hamilton/`。按需新增资源和 `Skin` 配置，再在 `src/themes/active.ts` 选中主题即可。完整的制作说明见 `docs/skins.md`。
-
-主题示例仅采用用户提供图片中可见的装饰素材。另有少量用于空状态图标的本地 SVG。系统所需的界面文案已保留，图片示例中的任务、联系人、记忆、会话与建议未复制进应用。
+页面组件位于 `src/ui/`，白板文档和卡片位于 `src/board/`。视觉资源、字体与配色由皮肤目录提供，详见[皮肤开发说明](docs/skins.md)。
