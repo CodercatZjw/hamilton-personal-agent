@@ -1,0 +1,8 @@
+/* Hamilton visual identity. Other skins can replace this file and art folder. */
+:root {
+  --navy: #040d18; --navy-2: #071524; --panel: rgba(7, 21, 35, .88);
+  --gold: #d8a94e; --gold-bright: #f0c768; --gold-dim: #9d7434;
+  --ink: #e9edf0; --muted: #97a7b7; --line: rgba(219, 170, 78, .42);
+  --serif: "Libre Baskerville", Georgia, serif; --sans: "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
+  --skin-grain: url("./themes/hamilton/art/grain.png");
+}

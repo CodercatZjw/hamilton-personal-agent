@@ -1,0 +1,24 @@
+appId: local.cabinet.workspace
+productName: The Cabinet
+asar: true
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - licenses/**/*
+win:
+  icon: build/icon.ico
+  target: portable
+portable:
+  artifactName: The Cabinet.exe
+mac:
+  icon: build/icon.icns
+  target: dmg
+  category: public.app-category.productivity
+linux:
+  icon: build/icon.png
+  target: AppImage
+  category: Office
+publish: null
