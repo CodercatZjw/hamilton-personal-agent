@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   BookOpen,
   Brain,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react'
 import type { Section, Skin } from '../themes/skin'
 import { localDay, stamp, type RecordItem, type Thread } from '../model'
+import { modifier, type Objects } from '../shortcuts/clipboard'
+import { primary, useCommands } from '../shortcuts/useCommands'
 
 interface Panel {
   id: Section
@@ -42,9 +45,12 @@ interface Props {
   onSelect: (page: Section) => void
   edit: (r: RecordItem) => void
   openThread: (id: string) => void
+  notify: (text: string) => void
 }
 
-export function Overview({ skin, onSelect, entries, threads, edit, openThread }: Props) {
+export function Overview({ skin, onSelect, entries, threads, edit, openThread, notify }: Props) {
+  const [selection, setSelection] = useState<Objects>()
+  useCommands('overview', { selection, notify, clear: () => setSelection(undefined) })
   const today = localDay()
   const forPanel = (id: Section) =>
     id === 'chats'
@@ -56,7 +62,7 @@ export function Overview({ skin, onSelect, entries, threads, edit, openThread }:
           return true
         })
   return (
-    <main className="overview">
+    <main className="overview" data-keys="overview">
       <header className="masthead">
         {skin.art.masthead && <img className="masthead-scene" src={skin.art.masthead} alt="" />}
         {skin.art.heading && <img className="masthead-ornament" src={skin.art.heading} alt="" />}
@@ -100,7 +106,21 @@ export function Overview({ skin, onSelect, entries, threads, edit, openThread }:
                   {rows.map((item) => (
                     <button
                       key={item.id}
-                      onClick={() => ('messages' in item ? openThread(item.id) : edit(item))}
+                      title={modifier + '+点击选中，' + modifier + '+C 复制'}
+                      data-selected={selection?.items[0]?.id === item.id}
+                      onFocus={() =>
+                        setSelection(
+                          'messages' in item
+                            ? { kind: 'threads', items: [item] }
+                            : { kind: 'records', items: [item] },
+                        )
+                      }
+                      onBlur={() => setSelection(undefined)}
+                      onClick={(e) => {
+                        if (primary(e)) return
+                        if ('messages' in item) openThread(item.id)
+                        else edit(item)
+                      }}
                     >
                       <span>{item.title}</span>
                       <small>{'messages' in item ? stamp(item.updated) : item.tag}</small>

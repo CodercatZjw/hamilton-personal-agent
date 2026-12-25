@@ -146,6 +146,9 @@ kbd {
   min-height: 0;
   position: relative;
 }
+[tabindex='-1']:focus {
+  outline: none;
+}
 .icon-button,
 .gold-button,
 .outline-button,

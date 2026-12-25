@@ -257,6 +257,18 @@
   align-items: flex-end;
   padding: 5px 0 11px;
 }
+.message:focus {
+  outline: none;
+}
+.message[data-selected='true'] .bubble {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--soft),
+    inset -3px 0 var(--gold);
+}
+.message[data-selected='true'] .message-actions {
+  color: var(--gold-bright);
+}
 .bubble {
   display: flex;
   flex-direction: column;
@@ -329,9 +341,16 @@
 .history-list button:hover {
   background: var(--soft);
 }
-.history-list button[aria-pressed='true'] {
+.history-list button[aria-current='true'] {
   background: var(--selected);
   border-color: var(--line);
+}
+.history-list button[data-selected='true'] {
+  border-color: var(--gold);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.history-list button:focus-visible {
+  outline-offset: -3px;
 }
 .history-list button div {
   display: flex;

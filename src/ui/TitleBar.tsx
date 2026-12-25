@@ -3,6 +3,7 @@ import {
   Bell,
   ChevronDown,
   FilePlus2,
+  Keyboard,
   Minus,
   PanelRightClose,
   PanelRightOpen,
@@ -14,18 +15,20 @@ import {
 import type { Section, Skin } from '../themes/skin'
 import { navigation } from './sections'
 import type { RecordItem } from '../model'
+import { modifier } from '../shortcuts/clipboard'
 
 interface Props {
   skin: Skin
   side: boolean
   localSearch: () => void
+  help: () => void
   toggleSide: () => void
   create: (target: Section | 'file') => void
   navigate: (target: Section) => void
   schedule: RecordItem[]
 }
 
-export function TitleBar({ skin, localSearch, toggleSide, create, side, schedule, navigate }: Props) {
+export function TitleBar({ skin, localSearch, help, toggleSide, create, side, schedule, navigate }: Props) {
   const shell = window.desktop
   const [popup, setPopup] = useState<'add' | 'alerts' | null>(null)
   useEffect(() => {
@@ -33,7 +36,12 @@ export function TitleBar({ skin, localSearch, toggleSide, create, side, schedule
       if (!(e.target as Element).closest('.dropdown')) setPopup(null)
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) setPopup(null)
+      if (
+        e.key === 'Escape' ||
+        e.key === 'F1' ||
+        ((e.ctrlKey || e.metaKey) && ['k', 'f', '/'].includes(e.key.toLowerCase()))
+      )
+        setPopup(null)
     }
     window.addEventListener('pointerdown', dismiss)
     window.addEventListener('keydown', escape)
@@ -65,7 +73,7 @@ export function TitleBar({ skin, localSearch, toggleSide, create, side, schedule
       <button className="searchbox" onClick={localSearch}>
         <Search />
         <span>搜索卡片、对话、项目、记忆…</span>
-        <kbd>{shell?.isMac ? '⌘' : 'Ctrl'} K</kbd>
+        <kbd>{modifier} K</kbd>
       </button>
       <div className="dropdown">
         <button
@@ -99,6 +107,15 @@ export function TitleBar({ skin, localSearch, toggleSide, create, side, schedule
           </div>
         )}
       </div>
+      <button
+        className="icon-button"
+        aria-label="键盘快捷键"
+        title={'键盘快捷键 (' + modifier + '+/ 或 F1)'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={help}
+      >
+        <Keyboard />
+      </button>
       <div className="dropdown">
         <button
           className="icon-button alerts"

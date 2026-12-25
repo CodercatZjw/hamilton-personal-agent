@@ -17,10 +17,12 @@ import {
 import { bytes, describeCard, download, type Card } from '../model'
 import { tones } from './document'
 import { Dialog } from '../ui/Shared'
+import { modifier } from '../shortcuts/clipboard'
 
 interface Props {
   card: Card
   selected: boolean
+  multiple: boolean
   select: () => void
   changed: (patch: Partial<Card>) => void
   remove: () => void
@@ -43,6 +45,7 @@ function useArtwork(file?: File) {
 export default function CardView({
   card,
   selected,
+  multiple,
   changed,
   remove,
   duplicate,
@@ -76,9 +79,20 @@ export default function CardView({
       aria-label={label}
       data-selected={selected}
       style={{ left: card.x, top: card.y, width: card.width, height: card.height }}
-      onPointerDownCapture={select}
+      onFocus={(e) => {
+        if (!selected || e.target instanceof HTMLTextAreaElement) select()
+      }}
+      onPointerDownCapture={(e) => {
+        if (!(e.target as Element).closest('.handle') && !e.shiftKey && !e.ctrlKey && !e.metaKey) select()
+      }}
     >
-      <header className="handle" onPointerDown={(e) => begin(e, false)}>
+      <header
+        className="handle"
+        tabIndex={0}
+        aria-label={'选中卡片 ' + label}
+        title={'点击选中，按住 ' + modifier + ' 点击多选，拖动可移动'}
+        onPointerDown={(e) => begin(e, false)}
+      >
         <GripHorizontal />
         <Icon />
         <span title={label}>{card.file?.name || card.title || '便签'}</span>
@@ -90,7 +104,7 @@ export default function CardView({
         <button title="展开卡片" onClick={() => setExpanded(true)}>
           <Expand />
         </button>
-        <button title="移除卡片" onClick={remove}>
+        <button title="移除卡片 (Delete)" onClick={remove}>
           <X />
         </button>
       </header>
@@ -112,7 +126,7 @@ export default function CardView({
         </button>
       )}
       {body}
-      {selected && (
+      {selected && !multiple && (
         <div className="swatches">
           {Object.entries(tones).map(([color, name]) => (
             <button
@@ -124,7 +138,7 @@ export default function CardView({
             />
           ))}
           <i />
-          <button title="复制卡片" onClick={duplicate}>
+          <button title={'创建副本 (' + modifier + '+D)'} onClick={duplicate}>
             <CopyPlus />
           </button>
           <button title="文字转为待办" onClick={() => collect('tasks')}>

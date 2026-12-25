@@ -1,46 +1,40 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { skin } from './themes/active'
-import type { Section } from './themes/skin'
+import type { LibrarySection, Section } from './themes/skin'
+import { useJournal } from './shortcuts/useJournal'
+import { modifier } from './shortcuts/clipboard'
 import { TitleBar } from './ui/TitleBar'
 import { Navigation } from './ui/Navigation'
 import { Overview } from './ui/Overview'
-import { AgentPane, AllChats, type Draft } from './ui/AgentPane'
+import { AgentPane, AllChats } from './ui/AgentPane'
+import { useChats } from './shortcuts/useChats'
 import { Workbench } from './ui/Workbench'
 import { RecordEditor, SectionPage } from './ui/SectionPage'
 import { SearchDialog } from './ui/SearchDialog'
-import {
-  createRecord,
-  uid,
-  type BoardIntent,
-  type Card,
-  type Message,
-  type RecordItem,
-  type Thread,
-} from './model'
+import { ShortcutsDialog } from './ui/ShortcutsDialog'
+import { primary } from './shortcuts/useCommands'
+import { createRecord, type BoardIntent, type Card, type Message, type RecordItem } from './model'
 import { fileCard, makeNote } from './board/document'
 import './layout.css'
 import './ui/sections.css'
 import './ui/conversation.css'
 
-document.title = skin.title + ' · Codex Vibe 实验版'
+document.title = skin.title + ' · Codex Vibe 实验版 · 快捷键'
 function App() {
   const [active, setActive] = useState<Section>('workspace')
   const [side, setSide] = useState(true)
   const [focus, setFocus] = useState(false)
   const [cards, setCards] = useState<Card[]>([])
   const [intent, setIntent] = useState<BoardIntent | null>(null)
-  const [entries, setEntries] = useState<RecordItem[]>([])
+  const library = useJournal<RecordItem, LibrarySection>()
+  const entries = library.items
   const [editor, edit] = useState<RecordItem | null>(null)
   const [search, openSearch] = useState(false)
+  const [help, openHelp] = useState(false)
   const [note, message] = useState('')
   const timeout = useRef<number | undefined>(undefined)
-  const [threads, setThreads] = useState<Thread[]>([])
-  const [chatId, setChatId] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  const draftKey = chatId ?? 'new'
-  const draft = drafts[draftKey] ?? { text: '', files: [] }
-  const update = (data: Draft) => setDrafts((old) => ({ ...old, [draftKey]: data }))
+  const { threads, selectThread, addThreads, removeThreads, undoThreads, ...chat } = useChats()
   const showSide = active !== 'chats' && side && !focus
   function notify(text: string) {
     message(text)
@@ -49,13 +43,22 @@ function App() {
   }
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === 'k' &&
-        !document.querySelector('dialog[open]')
-      ) {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return
+      const key = e.key.toLowerCase()
+      const dialog = document.querySelector('dialog[open]')
+      if ((primary(e) && (key === '/' || e.code === 'Slash')) || key === 'f1') {
+        if (dialog && !dialog.matches('.shortcuts-dialog')) return
         e.preventDefault()
-        openSearch(true)
+        if (!e.repeat) openHelp((old) => !old)
+      } else if (primary(e) && !dialog && (key === 'k' || key === 'f')) {
+        e.preventDefault()
+        if (e.repeat) return
+        const local =
+          key === 'f' && document.querySelector<HTMLInputElement>('main:not([hidden]) .local-search input')
+        if (local) {
+          local.focus()
+          local.select()
+        } else openSearch(true)
       }
     }
     const prevent = (e: DragEvent) => e.preventDefault()
@@ -81,41 +84,23 @@ function App() {
     if (target === 'file') board({ type: 'import' })
     else if (target === 'workspace') board({ type: 'note' })
     else if (target === 'chats') {
-      setChatId(null)
+      selectThread(null)
       navigate('chats')
     } else if (target !== 'overview') edit(createRecord(target))
   }
   function save(item: RecordItem) {
-    setEntries((old) => [item, ...old.filter((entry) => entry.id !== item.id)])
+    library.change(item.section, (old) => [item, ...old.filter((entry) => entry.id !== item.id)])
   }
   function openThread(id: string) {
-    setChatId(id)
+    selectThread(id)
     navigate('chats')
-  }
-  function send() {
-    const text = draft.text.trim()
-    if (!text && !draft.files.length) return
-    const time = Date.now()
-    const msg: Message = { id: uid(), text, time, attachments: draft.files }
-    const thread = threads.find((t) => t.id === chatId) || {
-      id: uid(),
-      title: (text.split('\n')[0] || draft.files[0]?.name || '新对话').slice(0, 54),
-      messages: [],
-      updated: time,
-    }
-    const updated = { ...thread, updated: time, messages: [...thread.messages, msg] }
-    setThreads((old) => [updated, ...old.filter((t) => t.id !== updated.id)])
-    update({ text: '', files: [] })
-    setChatId(updated.id)
   }
   const conversation = {
     skin,
-    draft,
-    update,
-    send,
-    thread: threads.find((t) => t.id === chatId),
+    ...chat,
+    notify,
     history: () => navigate('chats'),
-    newChat: () => setChatId(null),
+    newChat: () => selectThread(null),
     collect: (text: string) =>
       edit(createRecord('knowledge', { body: text, tag: '对话洞见', detail: '本地对话草稿' })),
     pin: async (m: Message) => {
@@ -139,6 +124,7 @@ function App() {
       <TitleBar
         skin={skin}
         localSearch={() => openSearch(true)}
+        help={() => openHelp(true)}
         side={showSide}
         create={create}
         navigate={navigate}
@@ -186,6 +172,7 @@ function App() {
       {active === 'overview' && (
         <Overview
           skin={skin}
+          notify={notify}
           entries={entries}
           threads={threads}
           onSelect={navigate}
@@ -193,7 +180,16 @@ function App() {
           edit={edit}
         />
       )}
-      {active === 'chats' && <AllChats {...conversation} threads={threads} selectThread={setChatId} />}
+      {active === 'chats' && (
+        <AllChats
+          {...conversation}
+          threads={threads}
+          selectThread={selectThread}
+          addThreads={addThreads}
+          removeThreads={removeThreads}
+          undoThreads={undoThreads}
+        />
+      )}
       {active !== 'overview' && active !== 'workspace' && active !== 'chats' && (
         <SectionPage
           key={active}
@@ -201,6 +197,8 @@ function App() {
           entries={entries}
           edit={edit}
           save={save}
+          change={(updater) => library.change(active, updater)}
+          undo={(back) => library.undo(active, back)}
           notify={notify}
           pin={(body) => board({ type: 'note', body })}
         />
@@ -216,9 +214,13 @@ function App() {
             notify('已保留在本次会话中')
           }}
           close={() => edit(null)}
-          remove={(id) => setEntries((old) => old.filter((r) => r.id !== id))}
+          remove={(id) => {
+            library.change(editor.section, (old) => old.filter((r) => r.id !== id))
+            notify('已删除 · 在对应列表按 ' + modifier + '+Z 撤销')
+          }}
         />
       )}
+      {help && <ShortcutsDialog close={() => openHelp(false)} />}
       {search && (
         <SearchDialog
           cards={cards}

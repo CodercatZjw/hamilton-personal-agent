@@ -18,13 +18,12 @@ import {
   X,
 } from 'lucide-react'
 import type { Skin } from '../themes/skin'
-import { bytes, clockText, download, stamp, type Message, type Thread } from '../model'
+import { bytes, clockText, download, stamp, uid, type Message, type Thread } from '../model'
+import { draftText, modifier, readPaste, type Paste } from '../shortcuts/clipboard'
+import { primary, useCommands, useSelection } from '../shortcuts/useCommands'
+import type { Draft } from '../shortcuts/useChats'
 import { PageHeader } from './Shared'
 
-export interface Draft {
-  text: string
-  files: File[]
-}
 interface ConversationProps {
   skin: Skin
   thread?: Thread
@@ -35,7 +34,28 @@ interface ConversationProps {
   collect: (text: string) => void
   newChat: () => void
   history: () => void
+  notify: (text: string) => void
+  removeMessages: (ids: Set<string>) => void
+  undoMessages: (back: boolean) => void
   full?: boolean
+}
+
+function pasteDraft({ draft, update }: ConversationProps, data: Paste, field?: HTMLTextAreaElement | null) {
+  const text = draftText(data)
+  const start = field?.selectionStart ?? draft.text.length
+  const end = field?.selectionEnd ?? start
+  const added = !field && draft.text && text ? '\n' + text : text
+  update({
+    text: added ? draft.text.slice(0, start) + added + draft.text.slice(end) : draft.text,
+    files: [...draft.files, ...data.files],
+  })
+  const caret = start + added.length
+  requestAnimationFrame(() => {
+    const target = field ?? document.querySelector<HTMLTextAreaElement>('.composer textarea')
+    if (!target || document.querySelector('dialog[open]')) return
+    target.focus()
+    target.setSelectionRange(caret, caret)
+  })
 }
 const shortcuts = [
   { title: '梳理今天的待办', icon: Calendar },
@@ -44,11 +64,40 @@ const shortcuts = [
 ]
 
 export function AgentPane(props: ConversationProps) {
-  const { skin, thread, draft, update, send, history, newChat, collect, pin, full } = props
+  const { skin, thread, draft, update, send, history, newChat, collect, pin, full, notify } = props
   const input = useRef<HTMLTextAreaElement>(null)
   const upload = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const count = thread?.messages.length || 0
+  const selection = useSelection(thread?.messages ?? [])
+  const { selected, clear } = selection
+  useEffect(() => {
+    clear()
+  }, [thread?.id])
+  useCommands('messages', {
+    selection: { kind: 'messages', items: selected },
+    notify,
+    all: selection.all,
+    clear,
+    undo: (back) => {
+      clear()
+      props.undoMessages(back)
+    },
+    discard: (cut) => {
+      body.current?.focus({ preventScroll: true })
+      props.removeMessages(new Set(selected.map((m) => m.id)))
+      clear()
+      notify((cut ? '已剪切 ' : '已删除 ') + selected.length + ' 条消息 · ' + modifier + '+Z 撤销')
+    },
+    paste: (data) => pasteDraft(props, data),
+    extra: (e) => {
+      if (!primary(e) && !e.shiftKey && !e.repeat && e.key.toLowerCase() === 'n') {
+        newChat()
+        focus()
+        return true
+      }
+    },
+  })
   useEffect(() => {
     const host = body.current!
     host.scrollTop = host.scrollHeight
@@ -71,7 +120,15 @@ export function AgentPane(props: ConversationProps) {
     focus()
   }
   return (
-    <aside className={full ? 'agent full' : 'agent'} aria-label="个人 AI 参谋">
+    <aside
+      className={full ? 'agent full' : 'agent'}
+      aria-label="个人 AI 参谋"
+      data-keys="messages"
+      tabIndex={-1}
+      onClick={(e) => {
+        if (!(e.target as Element).closest('.message,button')) clear()
+      }}
+    >
       <header className="identity">
         <img className="portrait" src={skin.art.portrait} alt="" />
         <div>
@@ -91,7 +148,9 @@ export function AgentPane(props: ConversationProps) {
         </button>
       </header>
       <div className="chat-head">
-        <span>{thread?.title || '新对话'}</span>
+        <span aria-live="polite">
+          {selected.length ? '已选 ' + selected.length + ' 条消息' : thread?.title || '新对话'}
+        </span>
         {!full && (
           <button onClick={history} title="查看全部对话">
             <History />
@@ -100,7 +159,7 @@ export function AgentPane(props: ConversationProps) {
           </button>
         )}
       </div>
-      <div className={'conversation' + (count ? '' : ' empty-chat')} ref={body}>
+      <div className={'conversation' + (count ? '' : ' empty-chat')} ref={body} tabIndex={-1}>
         {!count ? (
           <button className="welcome" onClick={focus}>
             {skin.art.conversation && <img src={skin.art.conversation} alt="" />}
@@ -109,7 +168,7 @@ export function AgentPane(props: ConversationProps) {
           </button>
         ) : (
           thread!.messages.map((m) => (
-            <article key={m.id} className="message">
+            <article key={m.id} className="message" {...selection.itemProps(m)}>
               <div className="bubble">
                 {m.text && <p>{m.text}</p>}
                 {m.attachments.map((file, i) => (
@@ -117,7 +176,12 @@ export function AgentPane(props: ConversationProps) {
                     title="另存原文件"
                     className="chat-file"
                     key={i}
-                    onClick={() => download(file, file.name)}
+                    onClick={(e) => {
+                      if (primary(e) || e.shiftKey) {
+                        e.currentTarget.closest('article')?.focus({ preventScroll: true })
+                        selection.select(m, e)
+                      } else download(file, file.name)
+                    }}
                   >
                     <FileText />
                     <span>
@@ -177,19 +241,25 @@ export function AgentPane(props: ConversationProps) {
         <textarea
           aria-label="对话草稿"
           ref={input}
+          onFocus={clear}
           value={draft.text}
           placeholder={'与 ' + skin.agentName + ' 对话…'}
           onChange={(e) => update({ ...draft, text: e.target.value })}
           onPaste={(e) => {
-            if (e.clipboardData.files.length) {
+            const payload = readPaste(e.clipboardData)
+            if (payload.files.length) {
               e.preventDefault()
-              add(Array.from(e.clipboardData.files))
+              pasteDraft(props, payload, e.currentTarget)
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+            if (e.key === 'Escape') {
               e.preventDefault()
-              submit()
+              body.current?.focus({ preventScroll: true })
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              if (!e.repeat) submit()
             }
           }}
         />
@@ -220,28 +290,107 @@ export function AgentPane(props: ConversationProps) {
 export function AllChats({
   threads,
   selectThread,
+  addThreads,
+  removeThreads,
+  undoThreads,
   ...props
 }: ConversationProps & {
   threads: Thread[]
   selectThread: (id: string) => void
+  addThreads: (groups: Message[][]) => string[]
+  removeThreads: (ids: Set<string>) => void
+  undoThreads: (back: boolean) => void
 }) {
   const [q, setQ] = useState('')
+  const list = useRef<HTMLDivElement>(null)
   const filtered = threads.filter((t) =>
     [t.title, ...t.messages.map((m) => m.text)].join(' ').toLowerCase().includes(q.toLowerCase()),
   )
+  const selection = useSelection(filtered)
+  const { selected, clear } = selection
+  function duplicate(items: Thread[]) {
+    const copies = items.map((t) => t.messages.map((m) => ({ ...m, id: uid() })))
+    const ids = addThreads(copies)
+    setQ('')
+    selection.set(ids)
+    list.current?.focus({ preventScroll: true })
+    requestAnimationFrame(() =>
+      list.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+    props.notify('已添加 ' + ids.length + ' 个对话 · ' + modifier + '+Z 撤销')
+  }
+  useCommands('history', {
+    selection: { kind: 'threads', items: selected },
+    notify: props.notify,
+    all: selection.all,
+    clear,
+    undo: (back) => {
+      clear()
+      undoThreads(back)
+    },
+    discard: (cut) => {
+      list.current?.focus({ preventScroll: true })
+      removeThreads(new Set(selected.map((t) => t.id)))
+      clear()
+      props.notify((cut ? '已剪切 ' : '已删除 ') + selected.length + ' 个对话 · ' + modifier + '+Z 撤销')
+    },
+    duplicate: () => duplicate(selected),
+    paste: (data) => {
+      if (data.objects?.kind === 'threads') duplicate(data.objects.items)
+      else pasteDraft(props, data)
+    },
+    extra: (e) => {
+      if (!primary(e) && !e.repeat && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        clear()
+        props.newChat()
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(),
+        )
+        return true
+      }
+    },
+  })
   return (
-    <main className="chats-page">
-      <div className="history">
-        <PageHeader title="对话" description={'全部对话 · ' + threads.length} />
+    <main className="chats-page" data-keys="history">
+      <div
+        className="history"
+        tabIndex={-1}
+        onClick={(e) => {
+          if (!(e.target as Element).closest('.history-list button')) clear()
+        }}
+      >
+        <PageHeader
+          title="对话"
+          description={
+            selected.length
+              ? '已选 ' + selected.length + ' / ' + filtered.length + ' 个对话'
+              : '全部对话 · ' + threads.length
+          }
+        />
         <div className="local-search">
           <Search />
-          <input type="search" placeholder="搜索对话内容" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            type="search"
+            aria-label="搜索对话内容"
+            placeholder="搜索对话内容"
+            value={q}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                e.preventDefault()
+                list.current?.focus({ preventScroll: true })
+              }
+            }}
+            onChange={(e) => {
+              clear()
+              setQ(e.target.value)
+            }}
+          />
         </div>
         <button className="outline-button" onClick={props.newChat}>
           <Plus />
           新对话
         </button>
-        <div className="history-list">
+        <div className="history-list" tabIndex={-1} ref={list}>
           {!filtered.length && (
             <div className="no-history">
               <MessagesSquare />
@@ -249,12 +398,21 @@ export function AllChats({
             </div>
           )}
           {filtered.map((t) => (
-            <button key={t.id} aria-pressed={t.id === props.thread?.id} onClick={() => selectThread(t.id)}>
+            <button
+              key={t.id}
+              aria-current={t.id === props.thread?.id ? 'true' : undefined}
+              data-selected={selection.chosen.has(t.id)}
+              aria-pressed={selection.chosen.has(t.id)}
+              onClick={(e) => {
+                selection.select(t, e)
+                if (!primary(e) && !e.shiftKey) selectThread(t.id)
+              }}
+            >
               <div>
                 <strong>{t.title}</strong>
                 <small>{stamp(t.updated)}</small>
               </div>
-              <p>{t.messages.at(-1)?.text || '附件'}</p>
+              <p>{t.messages.at(-1)?.text || (t.messages.length ? '附件' : '暂无消息')}</p>
             </button>
           ))}
         </div>

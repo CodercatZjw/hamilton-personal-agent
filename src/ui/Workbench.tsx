@@ -20,8 +20,11 @@ import {
 import { download, localDay, uid, type BoardIntent, type Card, type Point } from '../model'
 import { skin } from '../themes/active'
 import { PageHeader } from './Shared'
+import { linesOf, modifier, type Paste } from '../shortcuts/clipboard'
+import { inArea, primary, useCommands } from '../shortcuts/useCommands'
 import CardView from '../board/CardView'
 import {
+  bounds,
   clamp,
   fileCard,
   frame,
@@ -41,6 +44,7 @@ type Gesture = {
   start: Point
   view: View
   before: Card[]
+  group: Set<string>
   card?: Card
   moved: boolean
 }
@@ -72,7 +76,9 @@ export function Workbench({
   collect,
 }: Props) {
   const [view, updateView] = useState<View>(home)
-  const [selected, select] = useState<string | null>(null)
+  const [selected, select] = useState<string[]>([])
+  const chosen = new Set(selected)
+  const selection = cards.filter((card) => chosen.has(card.id))
   const [hand, setHand] = useState(false)
   const [space, holdSpace] = useState(false)
   const [dropping, setDropping] = useState(false)
@@ -115,7 +121,7 @@ export function Workbench({
     pop((old) => old.slice(0, -1))
     commit(pool[pool.length - 1])
     lastEdit.current = ''
-    select(null)
+    select([])
   }
   function edit(id: string, patch: Partial<Card>) {
     const field = Object.keys(patch)[0]
@@ -124,11 +130,14 @@ export function Workbench({
     lastEdit.current = key
     commit(latest.current.map((item) => (item.id === id ? { ...item, ...patch } : item)))
   }
-  function remove(id: string) {
+  function remove(ids: string[], cut = false) {
+    const deleting = new Set(ids)
+    if (!deleting.size) return
     record()
-    commit(latest.current.filter((item) => item.id !== id))
-    select(null)
-    notify('已移除卡片，可撤销')
+    commit(latest.current.filter((item) => !deleting.has(item.id)))
+    select([])
+    canvas.current?.focus({ preventScroll: true })
+    notify((cut ? '已剪切 ' : '已删除 ') + deleting.size + ' 张卡片 · ' + modifier + '+Z 撤销')
   }
   function zoom(factor: number, at?: Point) {
     const board = canvas.current!
@@ -139,7 +148,7 @@ export function Workbench({
     look(frame(list, board.clientWidth, board.clientHeight))
   }
   function reveal(id: string, writing: boolean) {
-    select(id)
+    select([id])
     requestAnimationFrame(() => {
       if (!canvas.current) return
       const el = canvas.current.querySelector<HTMLElement>('[data-card="' + id + '"]')
@@ -238,8 +247,68 @@ export function Workbench({
   function addNote(body = '', point?: Point) {
     insert([makeNote(body)], { point, write: true })
   }
-  function duplicate(card: Card) {
-    insert([{ ...card, id: uid() }], { point: { x: card.x + 26, y: card.y + 26 } })
+  function duplicate(group: Card[], here?: Point) {
+    if (!group.length) return
+    const board = canvas.current!
+    const view = camera.current
+    const box = bounds(group)
+    const center = inBoard(view, { x: board.clientWidth / 2, y: board.clientHeight / 2 })
+    const offscreen =
+      box.right * view.scale + view.x < 0 ||
+      box.left * view.scale + view.x > board.clientWidth ||
+      box.bottom * view.scale + view.y < 0 ||
+      box.top * view.scale + view.y > board.clientHeight
+    const step = 24 / view.scale
+    let dx = here ? here.x - box.left : offscreen ? center.x - (box.left + box.right) / 2 : step
+    let dy = here ? here.y - box.top : offscreen ? center.y - (box.top + box.bottom) / 2 : step
+    // Consecutive pastes at an unmoved cursor should not cover one another.
+    for (let i = 0; i < 20; i++) {
+      if (
+        !latest.current.some(
+          (c) => Math.abs(c.x - group[0].x - dx) < 2 && Math.abs(c.y - group[0].y - dy) < 2,
+        )
+      )
+        break
+      dx += step
+      dy += step
+    }
+    const copies = group.map((c) => ({ ...c, id: uid(), x: c.x + dx, y: c.y + dy }))
+    const newBox = bounds(copies)
+    record()
+    commit([...latest.current, ...copies])
+    setHand(false)
+    select(copies.map((c) => c.id))
+    if (
+      (newBox.right - newBox.left) * view.scale > board.clientWidth - 32 ||
+      (newBox.bottom - newBox.top) * view.scale > board.clientHeight - 140
+    )
+      fit(copies)
+    else {
+      const left = newBox.left * view.scale + view.x
+      const top = newBox.top * view.scale + view.y
+      const adjustX =
+        clamp(left, 14, board.clientWidth - 14 - (newBox.right - newBox.left) * view.scale) - left
+      const adjustY =
+        clamp(top, 65, board.clientHeight - 65 - (newBox.bottom - newBox.top) * view.scale) - top
+      if (adjustX || adjustY) look({ ...view, x: view.x + adjustX, y: view.y + adjustY })
+    }
+    board.focus({ preventScroll: true })
+  }
+  async function pasteSelection({ objects, text, files }: Paste) {
+    const cursor = currentPosition.current && inBoard(camera.current, currentPosition.current)
+    const point = cursor ? { x: cursor.x - 50, y: cursor.y - 20 } : undefined
+    if (objects?.kind === 'cards') {
+      duplicate(objects.items, point)
+    } else if (objects) {
+      const notes = linesOf(objects).filter(Boolean).map(makeNote)
+      try {
+        const attached = await Promise.all(files.map(fileCard))
+        insert([...notes, ...attached], { point })
+      } catch {
+        notify('附件无法读取，未粘贴')
+      }
+    } else if (files.length) await importFiles(files, point)
+    else if (text.trim()) insert([makeNote(text)], { point })
   }
   function local(x: number, y: number) {
     const rect = canvas.current!.getBoundingClientRect()
@@ -341,8 +410,22 @@ export function Workbench({
     e.stopPropagation()
     const board = canvas.current!
     board.focus({ preventScroll: true })
+    window.getSelection()?.removeAllRanges()
     const action = !card || e.button === 1 || panTool ? 'pan' : resize ? 'size' : 'move'
-    select(action === 'pan' ? null : card!.id)
+    if (action === 'move' && (primary(e) || e.shiftKey)) {
+      const id = card!.id
+      select(chosen.has(id) ? selected.filter((key) => key !== id) : [...selected, id])
+      return
+    }
+    const ids =
+      action === 'pan'
+        ? panTool || e.button === 1
+          ? selected
+          : []
+        : action === 'move' && chosen.has(card!.id)
+          ? selected
+          : [card!.id]
+    select(ids)
     lastEdit.current = ''
     moving.current = {
       card,
@@ -351,6 +434,7 @@ export function Workbench({
       start: { x: e.clientX, y: e.clientY },
       view: camera.current,
       before: latest.current,
+      group: new Set(ids),
       moved: false,
     }
     board.setPointerCapture(e.pointerId)
@@ -369,18 +453,26 @@ export function Workbench({
       return
     }
     const card = g.card!
-    const delta =
-      g.action === 'size'
-        ? {
-            width: clamp(card.width + dx / g.view.scale, 186, 1400),
-            height: clamp(
-              card.height + dy / g.view.scale,
-              card.kind === 'image' ? 167 : card.kind === 'file' ? 156 : 132,
-              1500,
-            ),
-          }
-        : { x: card.x + dx / g.view.scale, y: card.y + dy / g.view.scale }
-    commit([...g.before.filter((c) => c.id !== card.id), { ...card, ...delta }])
+    if (g.action === 'size') {
+      const delta = {
+        width: clamp(card.width + dx / g.view.scale, 186, 1400),
+        height: clamp(
+          card.height + dy / g.view.scale,
+          card.kind === 'image' ? 167 : card.kind === 'file' ? 156 : 132,
+          1500,
+        ),
+      }
+      commit([...g.before.filter((c) => c.id !== card.id), { ...card, ...delta }])
+    } else {
+      const moved = g.before
+        .filter((c) => g.group.has(c.id))
+        .map((c) => ({
+          ...c,
+          x: c.x + dx / g.view.scale,
+          y: c.y + dy / g.view.scale,
+        }))
+      commit([...g.before.filter((c) => !g.group.has(c.id)), ...moved])
+    }
   }
   function end(e: ReactPointerEvent) {
     const g = moving.current
@@ -388,6 +480,7 @@ export function Workbench({
     moving.current = null
     setDragging(false)
     if (g.moved && g.action !== 'pan') record(g.before)
+    if (!g.moved && g.action === 'move' && g.group.size > 1 && e.type === 'pointerup') select([g.card!.id])
     if (canvas.current?.hasPointerCapture(e.pointerId)) canvas.current.releasePointerCapture(e.pointerId)
   }
   useEffect(() => {
@@ -406,6 +499,7 @@ export function Workbench({
   useEffect(() => {
     if (!visible) {
       holdSpace(false)
+      select([])
       currentPosition.current = null
       return
     }
@@ -414,80 +508,67 @@ export function Workbench({
       fit()
     }
   }, [visible])
+  useCommands('board', {
+    blocked: !visible || dragging,
+    notify,
+    selection: { kind: 'cards', items: selection },
+    discard: (cut) =>
+      remove(
+        selection.map((c) => c.id),
+        cut,
+      ),
+    paste: pasteSelection,
+    acceptFileInCard: true,
+    all: () => {
+      select(cards.map((c) => c.id))
+      canvas.current?.focus({ preventScroll: true })
+      if (cards.length) notify('已选中 ' + cards.length + ' 张卡片')
+    },
+    clear: () => {
+      if (selection.length) select([])
+      else if (focus) toggleFocus()
+      else setHand(false)
+    },
+    duplicate: () => duplicate(selection),
+    undo,
+    extra: (e) => {
+      if (e.repeat || primary(e) || e.shiftKey) return
+      if (e.key === 'Enter' && selection.length === 1 && !(e.target as Element).closest('button')) {
+        reveal(selection[0].id, true)
+        return true
+      }
+      if (e.key === ' ' && !(e.target as Element).closest('button')) {
+        holdSpace(true)
+        return true
+      }
+      switch (e.key.toLowerCase()) {
+        case 'n':
+          addNote()
+          return true
+        case 'v':
+          setHand(false)
+          return true
+        case 'h':
+          setHand(true)
+          return true
+        case '0':
+          fit()
+          return true
+      }
+    },
+  })
   useEffect(() => {
     if (!visible) return
     const board = canvas.current!
     const isBusy = () => !!document.querySelector('dialog[open]')
-    const onPaste = (e: ClipboardEvent) => {
-      if (
-        !e.clipboardData ||
-        e.defaultPrevented ||
-        isBusy() ||
-        (e.target instanceof Element && e.target.closest('.agent,.dropdown,.titlebar'))
-      )
-        return
-      const cursor = currentPosition.current && inBoard(camera.current, currentPosition.current)
-      const point = cursor ? { x: cursor.x - 50, y: cursor.y - 20 } : undefined
-      const files = Array.from(e.clipboardData.files)
-      if (files.length) {
-        e.preventDefault()
-        void importFiles(files, point)
-        return
-      }
-      if (editing(e.target)) return
-      const text = e.clipboardData.getData('text/plain')
-      if (text.trim()) {
-        e.preventDefault()
-        insert([makeNote(text)], { point })
-      }
-    }
     const onDown = (e: KeyboardEvent) => {
-      if (
-        isBusy() ||
-        e.isComposing ||
-        e.defaultPrevented ||
-        moving.current ||
-        (e.target instanceof Element &&
-          e.target.closest('.agent,.dropdown,.sidebar,.titlebar') &&
-          !(e.ctrlKey || e.metaKey))
-      )
-        return
-      const mod = e.ctrlKey || e.metaKey
-      if (mod && e.key.toLowerCase() === 's') {
+      if (!inArea(e, 'board') || e.isComposing || e.keyCode === 229 || moving.current || e.altKey) return
+      if (primary(e) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        saveBoard()
-        return
-      }
-      if (editing(e.target)) {
-        if (e.key === 'Escape') board.focus()
-        return
-      }
-      if (mod && e.key.toLowerCase() === 'z') {
+        if (!e.repeat) saveBoard()
+      } else if (editing(e.target) && e.key === 'Escape') {
         e.preventDefault()
-        undo(!e.shiftKey)
-      } else if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault()
-        undo(false)
-      } else if (e.key === ' ' && !(e.target as Element)?.closest('button')) {
-        e.preventDefault()
-        holdSpace(true)
-      } else if (e.key === 'Escape') {
-        if (focus) toggleFocus()
-        else {
-          setHand(false)
-          select(null)
-        }
-      } else if (selected && (e.key === 'Delete' || e.key === 'Backspace')) {
-        e.preventDefault()
-        remove(selected)
-      } else if (!mod && !e.altKey && !e.repeat) {
-        if (e.key.toLowerCase() === 'n') {
-          e.preventDefault()
-          addNote()
-        }
-        if (e.key.toLowerCase() === 'v') setHand(false)
-        if (e.key.toLowerCase() === 'h') setHand(true)
-        if (e.key === '0') fit()
+        board.focus({ preventScroll: true })
       }
     }
     const reset = () => holdSpace(false)
@@ -502,13 +583,11 @@ export function Workbench({
       else
         look({ ...v, x: v.x - e.deltaX - (e.shiftKey ? e.deltaY : 0), y: v.y - (e.shiftKey ? 0 : e.deltaY) })
     }
-    window.addEventListener('paste', onPaste)
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
     window.addEventListener('blur', reset)
     board.addEventListener('wheel', wheel, { passive: false })
     return () => {
-      window.removeEventListener('paste', onPaste)
       window.removeEventListener('keydown', onDown)
       window.removeEventListener('keyup', onUp)
       window.removeEventListener('blur', reset)
@@ -516,14 +595,16 @@ export function Workbench({
     }
   })
   return (
-    <main hidden={!visible} className="workbench">
+    <main hidden={!visible} className="workbench" data-keys="board">
       <PageHeader
         title="工作台"
         description={
           <>
             <span>自由白板</span>
             <i />
-            {cards.length} 张卡片
+            {selection.length
+              ? '已选 ' + selection.length + ' / ' + cards.length + ' 张'
+              : cards.length + ' 张卡片'}
           </>
         }
       >
@@ -611,15 +692,19 @@ export function Workbench({
             <Paperclip />
           </button>
           <i />
-          <button title="撤销 (Ctrl+Z)" disabled={!past.length} onClick={() => undo(true)}>
+          <button title={'撤销 (' + modifier + '+Z)'} disabled={!past.length} onClick={() => undo(true)}>
             <Undo2 />
           </button>
-          <button title="重做 (Ctrl+Y)" disabled={!future.length} onClick={() => undo(false)}>
+          <button
+            title={'重做 (' + modifier + '+Shift+Z)'}
+            disabled={!future.length}
+            onClick={() => undo(false)}
+          >
             <Redo2 />
           </button>
         </div>
         <div className="tools focus-tools">
-          <button title="另存白板，包含原文件 (Ctrl+S)" onClick={saveBoard}>
+          <button title={'另存白板，包含原文件 (' + modifier + '+S)'} onClick={saveBoard}>
             {saved === cards ? <Check /> : <Save />}
           </button>
           <i />
@@ -647,12 +732,13 @@ export function Workbench({
             <CardView
               key={card.id}
               card={card}
-              selected={card.id === selected}
+              selected={chosen.has(card.id)}
+              multiple={selected.length > 1}
               collect={(target) => collect(target, card)}
-              select={() => select(card.id)}
+              select={() => select([card.id])}
               changed={(patch) => edit(card.id, patch)}
-              remove={() => remove(card.id)}
-              duplicate={() => duplicate(card)}
+              remove={() => remove([card.id])}
+              duplicate={() => duplicate([card])}
               begin={(e, size) => begin(e, card, size)}
             />
           ))}

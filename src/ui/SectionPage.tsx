@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowDownAZ,
   ArrowUpDown,
@@ -21,7 +21,9 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { LibrarySection } from '../themes/skin'
-import { createRecord, detailText, localDay, recordTypes, stamp, type RecordItem } from '../model'
+import { createRecord, detailText, localDay, recordTypes, stamp, uid, type RecordItem } from '../model'
+import { linesOf, modifier, putObjects, splitText, type Paste } from '../shortcuts/clipboard'
+import { primary, useCommands, useSelection } from '../shortcuts/useCommands'
 import { navigation } from './sections'
 import { Dialog, Empty, PageHeader } from './Shared'
 
@@ -30,6 +32,8 @@ interface Props {
   entries: RecordItem[]
   edit: (item: RecordItem) => void
   save: (item: RecordItem) => void
+  change: (updater: (items: RecordItem[]) => RecordItem[]) => void
+  undo: (back: boolean) => void
   pin: (body: string) => void
   notify: (msg: string) => void
 }
@@ -58,6 +62,18 @@ export function RecordEditor({
   return (
     <Dialog title={(existing ? '编辑' : '添加') + type.name} close={close} className="record-editor">
       <form
+        onKeyDown={(e) => {
+          if (
+            primary(e) &&
+            !e.altKey &&
+            e.key === 'Enter' &&
+            !e.nativeEvent.isComposing &&
+            e.nativeEvent.keyCode !== 229
+          ) {
+            e.preventDefault()
+            if (!e.repeat) e.currentTarget.requestSubmit()
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault()
           const title =
@@ -178,6 +194,7 @@ export function RecordEditor({
           <button
             className="gold-button"
             type="submit"
+            title={'保存 (' + modifier + '+Enter)'}
             disabled={!draft.title.trim() && !(optionalTitle && draft.body.trim())}
           >
             <Check />
@@ -189,13 +206,14 @@ export function RecordEditor({
   )
 }
 
-export function SectionPage({ section, entries, edit, save, pin, notify }: Props) {
+export function SectionPage({ section, entries, edit, save, change, undo, pin, notify }: Props) {
   const item = navigation.find((entry) => entry.id === section)!
   const Icon = item.icon
   const [filter, setFilter] = useState('全部')
   const [q, setQ] = useState('')
   const [alpha, sort] = useState(false)
   const [grid, setGrid] = useState(['projects', 'ideas', 'network', 'knowledge'].includes(section))
+  const page = useRef<HTMLElement>(null)
   const type = recordTypes[section]
   const tasks = type.mode === 'task'
   const timer = type.mode === 'timer'
@@ -217,10 +235,92 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
       return mark || b.updated - a.updated
     })
   const add = () => edit(createRecord(section, filter !== '全部' && !tasks && !timer ? { tag: filter } : {}))
+  const selection = useSelection(filtered)
+  const { selected, clear } = selection
+  function append(values: RecordItem[]) {
+    if (!values.length) return
+    change((old) => [...values, ...old])
+    setQ('')
+    setFilter('全部')
+    selection.set(values.map((r) => r.id))
+    page.current?.focus({ preventScroll: true })
+    requestAnimationFrame(() =>
+      page.current?.querySelector('.entry[data-selected="true"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+    notify('已添加 ' + values.length + ' 条记录 · ' + modifier + '+Z 撤销')
+  }
+  const duplicate = (items: RecordItem[]) =>
+    append(items.map((r) => ({ ...r, id: uid(), updated: Date.now() })))
+  function paste({ objects, text, files }: Paste) {
+    if (objects?.kind === 'records' && objects.items.every((r) => r.section === section)) {
+      duplicate(objects.items)
+      return
+    }
+    const lines = objects ? linesOf(objects) : files.length ? files.map((file) => file.name) : [text]
+    const values = lines
+      .filter((line) => line.trim())
+      .map((line) =>
+        createRecord(section, {
+          ...splitText(line),
+          ...(filter !== '全部' && !tasks && !timer ? { tag: filter } : {}),
+          ...(section === 'resources' && /^https?:\/\/\S+$/i.test(line.trim())
+            ? { detail: line.trim() }
+            : {}),
+        }),
+      )
+    append(values)
+    if (files.length) notify('已粘贴文字和文件名 · 原附件可粘贴到工作台')
+  }
+  useCommands('records', {
+    selection: { kind: 'records', items: selected },
+    notify,
+    clear,
+    paste,
+    all: selection.all,
+    duplicate: () => duplicate(selected),
+    undo: (back) => {
+      clear()
+      undo(back)
+    },
+    discard: (cut) => {
+      const ids = new Set(selected.map((r) => r.id))
+      change((old) => old.filter((r) => !ids.has(r.id)))
+      clear()
+      page.current?.focus({ preventScroll: true })
+      notify((cut ? '已剪切 ' : '已删除 ') + ids.size + ' 条记录 · ' + modifier + '+Z 撤销')
+    },
+    extra: (e) => {
+      if (e.repeat || primary(e) || e.shiftKey) return
+      if (e.key.toLowerCase() === 'n') {
+        add()
+        return true
+      }
+      if (e.key === 'Enter' && !(e.target as Element).closest('button')) {
+        const current = (e.target as Element).closest<HTMLElement>('[data-entry]')?.dataset.entry
+        const entry = current
+          ? filtered.find((r) => r.id === current)
+          : selected.length === 1
+            ? selected[0]
+            : undefined
+        if (entry) {
+          edit(entry)
+          return true
+        }
+      }
+    },
+  })
   return (
-    <main className="collection">
+    <main
+      className="collection"
+      data-keys="records"
+      ref={page}
+      tabIndex={-1}
+      onClick={(e) => {
+        if (!(e.target as Element).closest('.entry,button,input')) clear()
+      }}
+    >
       <PageHeader title={item.name} description={item.description}>
-        <button className="gold-button" onClick={add}>
+        <button className="gold-button" onClick={add} title={item.action + ' (N)'}>
           <Plus />
           {item.action}
         </button>
@@ -234,11 +334,21 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
               aria-label="筛选本页"
               placeholder="搜索本页"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                  e.preventDefault()
+                  page.current?.focus({ preventScroll: true })
+                }
+              }}
+              onChange={(e) => {
+                clear()
+                setQ(e.target.value)
+              }}
             />
           </div>
-          <span>
-            共 {filtered.length} {section === 'network' ? '位' : '条'}
+          <span className={selected.length ? 'selection-count' : ''} aria-live="polite">
+            {selected.length ? '已选 ' + selected.length + ' / ' : '共 '}
+            {filtered.length} {section === 'network' ? '位' : '条'}
           </span>
           <button
             className="icon-button"
@@ -263,7 +373,14 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
         </div>
         <div className="filters">
           {['全部', ...tags].map((t) => (
-            <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>
+            <button
+              key={t}
+              aria-pressed={filter === t}
+              onClick={() => {
+                clear()
+                setFilter(t)
+              }}
+            >
               {t}
             </button>
           ))}
@@ -315,6 +432,12 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
                 <article
                   className="entry"
                   key={r.id}
+                  data-entry={r.id}
+                  {...selection.itemProps(r)}
+                  onDoubleClick={(e) => {
+                    if (!(e.target as Element).closest('button,p,.detail') && !primary(e) && !e.shiftKey)
+                      edit(r)
+                  }}
                   data-complete={tasks && r.marked}
                   data-tone={['blue', 'gold', 'rose', 'green', 'violet'][type.tags.indexOf(r.tag)]}
                 >
@@ -341,7 +464,16 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
                         <Star />
                       )}
                     </button>
-                    <button className="entry-title" onClick={() => edit(r)} title={r.title}>
+                    <button
+                      className="entry-title"
+                      onClick={(e) => {
+                        if (primary(e) || e.shiftKey) {
+                          e.currentTarget.closest('article')?.focus({ preventScroll: true })
+                          selection.select(r, e)
+                        } else edit(r)
+                      }}
+                      title={r.title}
+                    >
                       {r.title}
                     </button>
                     <span className="pill">{r.tag}</span>
@@ -365,12 +497,13 @@ export function SectionPage({ section, entries, edit, save, pin, notify }: Props
                     )}
                     <button
                       className="icon-button"
-                      title="复制为文字"
+                      title={'复制记录 (' + modifier + '+C)'}
                       onClick={() => {
-                        navigator.clipboard
-                          .writeText(detailText(r))
-                          .then(() => notify('已复制'))
-                          .catch(() => notify('复制未成功，可选中文字手动复制'))
+                        notify(
+                          putObjects({ kind: 'records', items: [r] })
+                            ? '已复制记录'
+                            : '复制未成功，可选中文字手动复制',
+                        )
                       }}
                     >
                       <Copy />
