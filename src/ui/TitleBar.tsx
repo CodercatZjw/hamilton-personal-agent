@@ -4,13 +4,11 @@ import {
   ChevronDown,
   FilePlus2,
   Keyboard,
-  Minus,
   PanelRightClose,
   PanelRightOpen,
   Plus,
   Search,
   StickyNote,
-  X,
 } from 'lucide-react'
 import type { Section, Skin } from '../themes/skin'
 import { navigation } from './sections'
@@ -28,8 +26,37 @@ interface Props {
   schedule: RecordItem[]
 }
 
-export function TitleBar({ skin, localSearch, help, toggleSide, create, side, schedule, navigate }: Props) {
+function WindowButtons() {
   const shell = window.desktop
+  const [maximized, setMaximized] = useState(false)
+  useEffect(() => shell?.onMaximized(setMaximized), [shell])
+  const zoomLabel = maximized ? '向下还原' : '最大化'
+  return (
+    <div role="group" aria-label="窗口控制" className="window-buttons">
+      <button title="最小化" aria-label="最小化" onClick={shell?.minimize}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M1 6.5h10" />
+        </svg>
+      </button>
+      <button title={zoomLabel} aria-label={zoomLabel} onClick={shell?.zoom}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          {maximized ? (
+            <path d="M3.5 3.5v-2h7v7h-2 M1.5 3.5h7v7h-7z" />
+          ) : (
+            <rect x="1.5" y="1.5" width="9" height="9" />
+          )}
+        </svg>
+      </button>
+      <button className="window-close" title="关闭" aria-label="关闭" onClick={shell?.close}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M1 1l10 10M11 1 1 11" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+export function TitleBar({ skin, localSearch, help, toggleSide, create, side, schedule, navigate }: Props) {
   const [popup, setPopup] = useState<'add' | 'alerts' | null>(null)
   useEffect(() => {
     function dismiss(e: PointerEvent) {
@@ -56,17 +83,6 @@ export function TitleBar({ skin, localSearch, help, toggleSide, create, side, sc
   }
   return (
     <header className="titlebar">
-      <div role="group" aria-label="窗口控制" className="window-buttons">
-        <button className="close" aria-label="关闭" onClick={shell?.close}>
-          <X />
-        </button>
-        <button className="minimize" aria-label="最小化" onClick={shell?.minimize}>
-          <Minus />
-        </button>
-        <button className="zoom" aria-label="最大化或还原" onClick={shell?.zoom}>
-          <Plus />
-        </button>
-      </div>
       <span className="edition">
         Codex Vibe <i /> 实验版
       </span>
@@ -163,6 +179,7 @@ export function TitleBar({ skin, localSearch, help, toggleSide, create, side, sc
         <img src={skin.art.avatar} alt={skin.agentName} />
         {side ? <PanelRightClose /> : <PanelRightOpen />}
       </button>
+      <WindowButtons />
     </header>
   )
 }

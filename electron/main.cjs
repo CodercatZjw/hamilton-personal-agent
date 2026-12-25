@@ -27,6 +27,11 @@ const createWindow = () => {
     },
   })
 
+  // OS shortcuts and double-clicking the title bar can also change the window state.
+  const reportMaximized = () => win.webContents.send('window:maximized', win.isMaximized())
+  win.on('maximize', reportMaximized)
+  win.on('unmaximize', reportMaximized)
+  win.webContents.on('did-finish-load', reportMaximized)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-attach-webview', (event) => event.preventDefault())
