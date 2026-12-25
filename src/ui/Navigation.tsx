@@ -26,11 +26,11 @@ export function Navigation({ skin }: { skin: Skin }) {
       </div>
       <nav aria-label="主导航">
         {navigation.map(({ name, icon: Icon, selected, count }) => (
-          <div className="nav-item" key={name} aria-current={selected ? 'page' : undefined}
-            aria-disabled={!selected}>
+          <button type="button" disabled className="nav-item" key={name}
+            aria-current={selected ? 'page' : undefined}>
             <Icon /><span>{name}</span>
             {count !== undefined && <span className="nav-count">{count}</span>}
-          </div>
+          </button>
         ))}
       </nav>
       <div className="sidebar-art" aria-hidden="true">

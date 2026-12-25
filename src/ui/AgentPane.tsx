@@ -34,7 +34,7 @@ export function AgentPane({ skin }: { skin: Skin }) {
       <div className="agent metal-rim">
         <Identity skin={skin} />
         <div className="date-rule">今天</div>
-        <div className="conversation">
+        <div className="conversation" aria-disabled="true">
           {skin.art.conversation && <img src={skin.art.conversation} alt="" />}
           <p>与 {skin.agentName} 开始对话</p>
         </div>
