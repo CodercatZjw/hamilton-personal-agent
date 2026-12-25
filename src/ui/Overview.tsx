@@ -49,7 +49,7 @@ function OverviewCard({ panel, skin }: { panel: Panel; skin: Skin }) {
         <Icon />
         <h2 id={panel.id}>{panel.title}</h2>
         <span className="count">0 {panel.unit}</span>
-        <button disabled>查看全部<ChevronRight /></button>
+        <button>查看全部<ChevronRight /></button>
       </header>
       <div className="empty-panel">
         {art && <img className="panel-illustration" src={art} alt="" />}

@@ -34,7 +34,7 @@ export function AgentPane({ skin }: { skin: Skin }) {
       <div className="agent metal-rim">
         <Identity skin={skin} />
         <div className="date-rule">今天</div>
-        <div className="conversation" aria-disabled="true">
+        <div className="conversation">
           {skin.art.conversation && <img src={skin.art.conversation} alt="" />}
           <p>与 {skin.agentName} 开始对话</p>
         </div>
@@ -42,10 +42,10 @@ export function AgentPane({ skin }: { skin: Skin }) {
           <header><Sparkles /><h2>主动建议</h2><span>0</span></header>
           <div className="no-suggestions">暂无建议</div>
         </section>
-        <div className="composer metal-rim" aria-disabled="true">
+        <div className="composer metal-rim">
           <Paperclip />
           <span>与 {skin.agentName} 对话…</span>
-          <button aria-label="发送" disabled><SendHorizontal /></button>
+          <button aria-label="发送"><SendHorizontal /></button>
         </div>
       </div>
     </aside>

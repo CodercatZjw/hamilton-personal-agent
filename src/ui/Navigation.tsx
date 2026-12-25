@@ -26,7 +26,7 @@ export function Navigation({ skin }: { skin: Skin }) {
       </div>
       <nav aria-label="主导航">
         {navigation.map(({ name, icon: Icon, selected, count }) => (
-          <button type="button" disabled className="nav-item" key={name}
+          <button type="button" className="nav-item" key={name}
             aria-current={selected ? 'page' : undefined}>
             <Icon /><span>{name}</span>
             {count !== undefined && <span className="nav-count">{count}</span>}

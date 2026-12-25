@@ -15,8 +15,8 @@ export function TitleBar({ skin }: { skin: Skin }) {
         <span>搜索对话、项目、记忆、资源…</span>
         <div className="shortcut"><kbd>{shell?.isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></div>
       </div>
-      <button className="quick-add" disabled><Plus />快速添加<ChevronDown /></button>
-      <button className="notifications" disabled aria-label="通知"><Bell /></button>
+      <button className="quick-add"><Plus />快速添加<ChevronDown /></button>
+      <button className="notifications" aria-label="通知"><Bell /></button>
       <div className="profile"><img src={skin.art.avatar} alt={skin.agentName} /></div>
     </header>
   )
