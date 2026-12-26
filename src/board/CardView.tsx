@@ -11,7 +11,6 @@ import {
   Lightbulb,
   SquareCheck,
   Trash2,
-  Type,
   X,
 } from 'lucide-react'
 import { bytes, describeCard, download, type Card } from '../model'
@@ -56,9 +55,10 @@ export default function CardView({
   const [expanded, setExpanded] = useState(false)
   const [failed, setFailed] = useState(false)
   const src = useArtwork(card.kind === 'image' ? card.file : undefined)
-  const Icon = card.kind === 'image' ? Picture : card.kind === 'file' ? File : card.file ? FileText : Type
+  const Icon = card.kind === 'image' ? Picture : card.kind === 'file' ? File : FileText
   const label = describeCard(card)
   const primaryText = card.kind === 'note'
+  const sticky = primaryText && !card.file
   const media = card.kind === 'image' && !failed
   const showImage = src && <img draggable={false} src={src} alt={label} onError={() => setFailed(true)} />
   const save = () => card.file && download(card.file, card.file.name)
@@ -78,36 +78,49 @@ export default function CardView({
       data-card={card.id}
       aria-label={label}
       data-selected={selected}
+      data-sticky={sticky}
+      tabIndex={sticky ? 0 : undefined}
+      onPointerDown={(e) => {
+        if (sticky && e.target === e.currentTarget) begin(e, false)
+      }}
+      onDoubleClick={(e) => {
+        if (sticky && e.target === e.currentTarget) {
+          e.currentTarget.querySelector('textarea')?.focus({ preventScroll: true })
+        }
+      }}
       style={{ left: card.x, top: card.y, width: card.width, height: card.height }}
       onFocus={(e) => {
         if (!selected || e.target instanceof HTMLTextAreaElement) select()
       }}
       onPointerDownCapture={(e) => {
-        if (!(e.target as Element).closest('.handle') && !e.shiftKey && !e.ctrlKey && !e.metaKey) select()
+        if (!sticky && !(e.target as Element).closest('.handle') && !e.shiftKey && !e.ctrlKey && !e.metaKey)
+          select()
       }}
     >
-      <header
-        className="handle"
-        tabIndex={0}
-        aria-label={'选中卡片 ' + label}
-        title={'点击选中，按住 ' + modifier + ' 点击多选，拖动可移动'}
-        onPointerDown={(e) => begin(e, false)}
-      >
-        <GripHorizontal />
-        <Icon />
-        <span title={label}>{card.file?.name || card.title || '便签'}</span>
-        {card.file && (
-          <button title="另存原文件" onClick={save}>
-            <ArrowDownToLine />
+      {!sticky && (
+        <header
+          className="handle"
+          tabIndex={0}
+          aria-label={'选中卡片 ' + label}
+          title={'点击选中，按住 ' + modifier + ' 点击多选，拖动可移动'}
+          onPointerDown={(e) => begin(e, false)}
+        >
+          <GripHorizontal />
+          <Icon />
+          <span title={label}>{card.file?.name || card.title}</span>
+          {card.file && (
+            <button title="另存原文件" onClick={save}>
+              <ArrowDownToLine />
+            </button>
+          )}
+          <button title="展开卡片" onClick={() => setExpanded(true)}>
+            <Expand />
           </button>
-        )}
-        <button title="展开卡片" onClick={() => setExpanded(true)}>
-          <Expand />
-        </button>
-        <button title="移除卡片 (Delete)" onClick={remove}>
-          <X />
-        </button>
-      </header>
+          <button title="移除卡片 (Delete)" onClick={remove}>
+            <X />
+          </button>
+        </header>
+      )}
       {media && (
         <button className="image-body" title="查看原图" onClick={() => setExpanded(true)}>
           {showImage}
@@ -150,6 +163,17 @@ export default function CardView({
           <button title="文字收录到知识整理" onClick={() => collect('knowledge')}>
             <BookMarked />
           </button>
+          {sticky && (
+            <>
+              <i />
+              <button title="展开便签" onClick={() => setExpanded(true)}>
+                <Expand />
+              </button>
+              <button title="移除便签 (Delete)" onClick={remove}>
+                <Trash2 />
+              </button>
+            </>
+          )}
         </div>
       )}
       <button title="拖动调整大小" className="resize" onPointerDown={(e) => begin(e, true)} />
@@ -159,14 +183,6 @@ export default function CardView({
           className="card-dialog"
           close={() => setExpanded(false)}
         >
-          {!card.file && (
-            <input
-              data-initial
-              placeholder="便签标题（可选）"
-              value={card.title}
-              onChange={(event) => changed({ title: event.target.value })}
-            />
-          )}
           {media && <div className="full-image">{showImage}</div>}
           {card.file && (
             <div className="attachment">

@@ -70,6 +70,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
           rows={[
             ['新建便签', 'N'],
             ['选择工具 / 抓手', 'V 或 H'],
+            ['画笔 / 橡皮擦', 'B 或 E'],
             ['平移白板', '空格 拖动'],
             ['适应全部卡片', '0'],
             ['另存白板与附件', mod + ' S'],
@@ -87,9 +88,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
           ]}
         />
       </div>
-      <footer>
-        点卡片标题栏、记录空白处或消息气泡即可选中。输入框内保留文字编辑快捷键，粘贴到消息区只会填入草稿。
-      </footer>
+      <footer>拖动便签可移动，双击可编辑。输入框内保留文字编辑快捷键，粘贴到消息区只会填入草稿。</footer>
     </Dialog>
   )
 }

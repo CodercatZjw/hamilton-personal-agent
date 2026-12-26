@@ -1,4 +1,5 @@
 import { uid, type Card, type Point } from '../model'
+import { readStroke } from './ink'
 
 export const tones = { gold: '琥珀', blue: '雾蓝', green: '玉绿', violet: '丁香', rose: '玫瑰' } as const
 export const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
@@ -86,7 +87,7 @@ export async function unpack(input: File): Promise<Card[]> {
   const cards = entries.map((entry): Card => {
     const { kind, title, body, color, width, height, x, y, attachment } = entry
     if (
-      !['file', 'note', 'image'].includes(kind) ||
+      !['file', 'note', 'image', 'ink'].includes(kind) ||
       typeof color !== 'string' ||
       !Object.hasOwn(tones, color) ||
       ![x, y, width, height].every(Number.isFinite) ||
@@ -94,9 +95,13 @@ export async function unpack(input: File): Promise<Card[]> {
       Math.abs(y) > 1e8 ||
       typeof title !== 'string' ||
       typeof body !== 'string' ||
-      (kind !== 'note' && !attachment)
+      ((kind === 'file' || kind === 'image') && !attachment)
     ) {
       throw Error('有卡片无法读取')
+    }
+    if (kind === 'ink') {
+      if (attachment) throw Error('画笔数据损坏')
+      return readStroke(entry.stroke, x, y, color as Card['color'])
     }
     let file: File | undefined
     if (attachment) {
@@ -115,8 +120,9 @@ export async function unpack(input: File): Promise<Card[]> {
     }
     return {
       id: uid(),
-      title,
-      body,
+      // Fold old optional captions into the note instead of dropping their content.
+      title: file ? title : '',
+      body: !file && title ? [title, body].filter(Boolean).join('\n') : body,
       kind,
       color: color as Card['color'],
       file,

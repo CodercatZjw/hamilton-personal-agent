@@ -151,7 +151,7 @@ function App() {
           skin={skin}
           active={active}
           onSelect={navigate}
-          cardCount={cards.length}
+          cardCount={cards.filter((c) => !c.stroke).length}
           tasks={entries.filter((r) => r.section === 'tasks' && !r.marked).length}
         />
       )}

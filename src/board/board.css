@@ -5,6 +5,7 @@
   padding: 0 var(--gap) var(--gap);
 }
 .canvas {
+  color: var(--ink);
   flex: 1;
   min-height: 0;
   position: relative;
@@ -30,7 +31,22 @@
 .canvas[data-panning='true'] .world {
   pointer-events: none;
 }
-.canvas[data-moving='true'] {
+.canvas[data-paper='light'] {
+  --navy-2: #f1eee5;
+  --grid: #7c6b5340;
+  --shine: radial-gradient(ellipse at 45% 25%, #faf7ed99, transparent 80%);
+}
+.canvas[data-tool='pen'] {
+  cursor: crosshair;
+}
+.canvas[data-tool='eraser'] {
+  cursor: cell;
+}
+.canvas:not([data-tool='select']) .world,
+.canvas:not([data-tool='select']) .world * {
+  pointer-events: none;
+}
+.canvas[data-moving='true']:is([data-tool='select'], [data-tool='hand']) {
   cursor: grabbing;
 }
 .canvas[data-dropping='true'] {
@@ -150,6 +166,55 @@
 .tools svg.lucide-mouse-pointer-2 {
   fill: currentColor;
 }
+.tools .paper-picker {
+  position: relative;
+}
+.paper-picker .menu {
+  right: 0;
+  top: calc(100% + 12px);
+}
+.paper-picker .menu button {
+  display: flex;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+}
+.paper-picker .menu i {
+  margin: 0;
+}
+.paper-picker .menu i[data-palette='follow'] {
+  background: linear-gradient(130deg, #102136 49%, #f6f4eb 51%);
+}
+.paper-picker .menu i[data-palette='light'] {
+  background: #f5f1e8;
+}
+.brush-options {
+  left: 16px;
+  top: 65px;
+  gap: 0;
+}
+.brush-options button {
+  width: 29px;
+  height: 28px;
+}
+[data-tone='neutral'] {
+  --tone: var(--ink);
+}
+.ink-swatch span {
+  background: var(--tone);
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+}
+.ink-swatch[aria-pressed='true'] span {
+  outline: 1px solid var(--tone);
+  outline-offset: 2px;
+}
+.ink-width span {
+  width: 16px;
+  background: currentColor;
+  border-radius: 5px;
+}
 .edit-tools {
   left: 16px;
   top: 16px;
@@ -200,6 +265,54 @@
   top: 0;
   transform-origin: top left;
   z-index: 1;
+}
+.ink-stroke,
+.ink-preview {
+  position: absolute;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+  z-index: 1;
+}
+.ink-stroke[data-selected='true'] {
+  outline: 1px dashed var(--gold);
+  outline-offset: 4px;
+}
+.ink-hit {
+  pointer-events: stroke;
+  cursor: grab;
+}
+.ink-preview {
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  z-index: 3;
+}
+.board-card[data-sticky='true'] {
+  cursor: grab;
+  outline: none;
+  padding: 8px;
+  touch-action: none;
+}
+.board-card.note[data-sticky='true'] > textarea {
+  padding: 6px 8px;
+  cursor: text;
+}
+.board-card[data-sticky='true'] > textarea:not(:focus) {
+  pointer-events: none;
+}
+.board-card[data-sticky='true']:focus-within {
+  border-color: var(--tone);
+}
+.board-card[data-sticky='true'] .swatches {
+  cursor: default;
+  gap: 5px;
+}
+.board-card[data-sticky='true'] .swatches button:last-child:hover {
+  color: var(--danger);
 }
 .board-card {
   --tint: color-mix(in srgb, var(--tone) 9%, var(--panel));
@@ -336,11 +449,13 @@
 }
 .swatches {
   position: absolute;
+  transform-origin: top left;
+  transform: scale(var(--ui-scale, 1));
   display: flex;
   align-items: center;
   gap: 7px;
   left: 0;
-  top: calc(100% + 9px);
+  top: calc(100% + 9px * var(--ui-scale, 1));
   padding: 5px 8px;
   background: var(--panel);
   border-radius: 8px;
@@ -435,6 +550,10 @@
   .edit-tools {
     left: 11px;
     top: 11px;
+  }
+  .brush-options {
+    left: 11px;
+    top: 56px;
   }
   .focus-tools {
     right: 11px;

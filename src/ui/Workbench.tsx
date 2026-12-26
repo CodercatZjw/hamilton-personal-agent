@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useLayoutEffect,
+  type CSSProperties,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   Check,
   FilePlus2,
@@ -10,6 +18,7 @@ import {
   Minus,
   MousePointer2,
   Paperclip,
+  PenLine,
   Plus,
   Redo2,
   Save,
@@ -19,6 +28,9 @@ import {
 } from 'lucide-react'
 import { download, localDay, uid, type BoardIntent, type Card, type Point } from '../model'
 import { skin } from '../themes/active'
+import { usePreference } from '../themes/appearance'
+import { BrushOptions, InkView, papers, PaperMenu } from '../board/Drawing'
+import { makeStroke, hitsStroke, type BrushColor, type Tool } from '../board/ink'
 import { PageHeader } from './Shared'
 import { linesOf, modifier, type Paste } from '../shortcuts/clipboard'
 import { inArea, primary, useCommands } from '../shortcuts/useCommands'
@@ -39,7 +51,8 @@ import {
 import '../board/board.css'
 
 type Gesture = {
-  action: 'pan' | 'move' | 'size'
+  action: 'pan' | 'move' | 'size' | 'pen' | 'eraser'
+  points: Point[]
   pointer: number
   start: Point
   view: View
@@ -79,7 +92,11 @@ export function Workbench({
   const [selected, select] = useState<string[]>([])
   const chosen = new Set(selected)
   const selection = cards.filter((card) => chosen.has(card.id))
-  const [hand, setHand] = useState(false)
+  const [tool, setTool] = useState<Tool>('select')
+  const [color, setColor] = useState<BrushColor>('neutral')
+  const [size, setSize] = useState(4)
+  const [paper, setPaper] = usePreference('board.paper', papers, 'follow')
+  const preview = useRef<SVGPolylineElement>(null)
   const [space, holdSpace] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -98,7 +115,37 @@ export function Workbench({
   const fitOnReturn = useRef(false)
   const incoming = useRef(0)
   const currentPosition = useRef<Point | null>(null)
-  const panTool = hand || space
+  const panTool = tool === 'hand' || space
+  const drawing = tool === 'pen' || tool === 'eraser'
+  const strokeCount = cards.filter((card) => card.kind === 'ink').length
+  const single = selection.length === 1 ? selection[0] : undefined
+  useLayoutEffect(() => {
+    const el = canvas.current
+    const bar = el?.querySelector<HTMLElement>('.swatches')
+    if (!visible || !el || !bar || !single) return
+    const position = () => {
+      const x = single.x * view.scale + view.x
+      const y = single.y * view.scale + view.y
+      const below = y + single.height * view.scale + 9
+      bar.hidden = x + single.width * view.scale < 0 || x > el.clientWidth || below < 9 || y > el.clientHeight
+      if (bar.hidden) return
+      const target = clamp(x, 8, el.clientWidth - bar.offsetWidth - 8)
+      const limit = el.clientHeight - bar.offsetHeight - 10
+      const top = below > limit ? clamp(y - bar.offsetHeight - 9, 64, limit) : below
+      bar.style.left = (target - x) / view.scale + 'px'
+      bar.style.top = (top - y) / view.scale + 'px'
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [visible, view, single])
+  function chooseTool(next: Tool) {
+    if (moving.current) return
+    setTool(next)
+    if (next === 'pen' || next === 'eraser') select([])
+    canvas.current?.focus({ preventScroll: true })
+  }
   const commit = (list: Card[]) => {
     latest.current = list
     setCards(list)
@@ -137,7 +184,7 @@ export function Workbench({
     commit(latest.current.filter((item) => !deleting.has(item.id)))
     select([])
     canvas.current?.focus({ preventScroll: true })
-    notify((cut ? '已剪切 ' : '已删除 ') + deleting.size + ' 张卡片 · ' + modifier + '+Z 撤销')
+    notify((cut ? '已剪切 ' : '已删除 ') + deleting.size + ' 项 · ' + modifier + '+Z 撤销')
   }
   function zoom(factor: number, at?: Point) {
     const board = canvas.current!
@@ -158,7 +205,7 @@ export function Workbench({
   }
   function insert(additions: Card[], options: { point?: Point; write?: boolean; restore?: boolean } = {}) {
     if (!additions.length) return
-    setHand(false)
+    setTool('select')
     const old = latest.current
     const board = canvas.current!
     const w = board.clientWidth || 800,
@@ -276,7 +323,7 @@ export function Workbench({
     const newBox = bounds(copies)
     record()
     commit([...latest.current, ...copies])
-    setHand(false)
+    setTool('select')
     select(copies.map((c) => c.id))
     if (
       (newBox.right - newBox.left) * view.scale > board.clientWidth - 32 ||
@@ -370,7 +417,7 @@ export function Workbench({
   }
   function saveBoard() {
     if (!cards.length) {
-      notify('先在白板上添加一张卡片')
+      notify('先在白板上添加卡片或笔迹')
       return
     }
     if (exporting.current) {
@@ -400,6 +447,25 @@ export function Workbench({
       }),
     [],
   )
+  function sample(g: Gesture, point: Point) {
+    const previous = g.points.at(-1)
+    if (previous && Math.hypot(previous.x - point.x, previous.y - point.y) * g.view.scale < 0.65) return
+    if (g.action === 'eraser') {
+      const retained = latest.current.filter(
+        (c) => !hitsStroke(c, previous ?? point, point, 8 / g.view.scale),
+      )
+      if (retained.length !== latest.current.length) commit(retained)
+    } else {
+      const line = preview.current
+      if (line?.ownerSVGElement) {
+        const samplePoint = line.ownerSVGElement.createSVGPoint()
+        samplePoint.x = point.x
+        samplePoint.y = point.y
+        line.points.appendItem(samplePoint)
+      }
+    }
+    g.points.push(point)
+  }
   function begin(e: ReactPointerEvent, card?: Card, resize = false) {
     const target = e.target as Element
     if (moving.current || !e.isPrimary || (e.button !== 0 && e.button !== 1)) return
@@ -411,7 +477,8 @@ export function Workbench({
     const board = canvas.current!
     board.focus({ preventScroll: true })
     window.getSelection()?.removeAllRanges()
-    const action = !card || e.button === 1 || panTool ? 'pan' : resize ? 'size' : 'move'
+    const action =
+      e.button === 1 || panTool ? 'pan' : drawing ? tool : !card ? 'pan' : resize ? 'size' : 'move'
     if (action === 'move' && (primary(e) || e.shiftKey)) {
       const id = card!.id
       select(chosen.has(id) ? selected.filter((key) => key !== id) : [...selected, id])
@@ -422,14 +489,17 @@ export function Workbench({
         ? panTool || e.button === 1
           ? selected
           : []
-        : action === 'move' && chosen.has(card!.id)
-          ? selected
-          : [card!.id]
+        : !card
+          ? []
+          : action === 'move' && chosen.has(card.id)
+            ? selected
+            : [card!.id]
     select(ids)
     lastEdit.current = ''
     moving.current = {
       card,
       action,
+      points: [],
       pointer: e.pointerId,
       start: { x: e.clientX, y: e.clientY },
       view: camera.current,
@@ -437,13 +507,25 @@ export function Workbench({
       group: new Set(ids),
       moved: false,
     }
-    board.setPointerCapture(e.pointerId)
+    if (action === 'pen' || action === 'eraser') {
+      preview.current?.points.clear()
+      sample(moving.current, inBoard(camera.current, local(e.clientX, e.clientY)))
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
     setDragging(true)
   }
   function move(e: ReactPointerEvent) {
     currentPosition.current = local(e.clientX, e.clientY)
     const g = moving.current
     if (!g || g.pointer !== e.pointerId) return
+    if (g.action === 'pen' || g.action === 'eraser') {
+      const events = e.nativeEvent.getCoalescedEvents?.() ?? []
+      const rect = canvas.current!.getBoundingClientRect()
+      for (const event of events.length ? events : [e.nativeEvent]) {
+        sample(g, inBoard(g.view, { x: event.clientX - rect.left, y: event.clientY - rect.top }))
+      }
+      return
+    }
     const dx = e.clientX - g.start.x,
       dy = e.clientY - g.start.y
     if (!g.moved && Math.abs(dx) + Math.abs(dy) < 2) return
@@ -462,16 +544,20 @@ export function Workbench({
           1500,
         ),
       }
-      commit([...g.before.filter((c) => c.id !== card.id), { ...card, ...delta }])
+      commit(g.before.map((c) => (c.id === card.id ? { ...card, ...delta } : c)))
     } else {
-      const moved = g.before
-        .filter((c) => g.group.has(c.id))
-        .map((c) => ({
-          ...c,
-          x: c.x + dx / g.view.scale,
-          y: c.y + dy / g.view.scale,
-        }))
-      commit([...g.before.filter((c) => !g.group.has(c.id)), ...moved])
+      // Keep captured nodes mounted in place until the pointer is released.
+      commit(
+        g.before.map((c) =>
+          g.group.has(c.id)
+            ? {
+                ...c,
+                x: c.x + dx / g.view.scale,
+                y: c.y + dy / g.view.scale,
+              }
+            : c,
+        ),
+      )
     }
   }
   function end(e: ReactPointerEvent) {
@@ -479,7 +565,18 @@ export function Workbench({
     if (!g || e.pointerId !== g.pointer) return
     moving.current = null
     setDragging(false)
-    if (g.moved && g.action !== 'pan') record(g.before)
+    if (g.action === 'pen' || g.action === 'eraser') {
+      if (e.type === 'pointerup') sample(g, inBoard(g.view, local(e.clientX, e.clientY)))
+      preview.current?.points.clear()
+      if (g.action === 'pen') {
+        record(g.before)
+        commit([...latest.current, makeStroke(g.points, size / g.view.scale, color)])
+      } else if (latest.current !== g.before) record(g.before)
+    } else if (g.moved && g.action !== 'pan') {
+      record(g.before)
+      const list = latest.current
+      commit([...list.filter((c) => !g.group.has(c.id)), ...list.filter((c) => g.group.has(c.id))])
+    }
     if (!g.moved && g.action === 'move' && g.group.size > 1 && e.type === 'pointerup') select([g.card!.id])
     if (canvas.current?.hasPointerCapture(e.pointerId)) canvas.current.releasePointerCapture(e.pointerId)
   }
@@ -522,18 +619,24 @@ export function Workbench({
     all: () => {
       select(cards.map((c) => c.id))
       canvas.current?.focus({ preventScroll: true })
-      if (cards.length) notify('已选中 ' + cards.length + ' 张卡片')
+      setTool('select')
+      if (cards.length) notify('已选中 ' + cards.length + ' 项')
     },
     clear: () => {
       if (selection.length) select([])
+      else if (tool !== 'select') chooseTool('select')
       else if (focus) toggleFocus()
-      else setHand(false)
     },
     duplicate: () => duplicate(selection),
     undo,
     extra: (e) => {
       if (e.repeat || primary(e) || e.shiftKey) return
-      if (e.key === 'Enter' && selection.length === 1 && !(e.target as Element).closest('button')) {
+      if (
+        e.key === 'Enter' &&
+        selection.length === 1 &&
+        !selection[0].stroke &&
+        !(e.target as Element).closest('button')
+      ) {
         reveal(selection[0].id, true)
         return true
       }
@@ -546,10 +649,16 @@ export function Workbench({
           addNote()
           return true
         case 'v':
-          setHand(false)
+          chooseTool('select')
           return true
         case 'h':
-          setHand(true)
+          chooseTool('hand')
+          return true
+        case 'b':
+          chooseTool('pen')
+          return true
+        case 'e':
+          chooseTool('eraser')
           return true
         case '0':
           fit()
@@ -603,8 +712,8 @@ export function Workbench({
             <span>自由白板</span>
             <i />
             {selection.length
-              ? '已选 ' + selection.length + ' / ' + cards.length + ' 张'
-              : cards.length + ' 张卡片'}
+              ? '已选 ' + selection.length + ' / ' + cards.length + ' 项'
+              : cards.length - strokeCount + ' 张卡片' + (strokeCount ? ' · ' + strokeCount + ' 笔' : '')}
           </>
         }
       >
@@ -641,6 +750,9 @@ export function Workbench({
       <div
         ref={canvas}
         className="canvas"
+        data-palette={paper === 'follow' ? undefined : paper}
+        data-paper={paper}
+        data-tool={panTool ? 'hand' : tool}
         aria-label="自由白板"
         tabIndex={0}
         data-panning={panTool}
@@ -669,17 +781,29 @@ export function Workbench({
         onPointerCancel={end}
         onLostPointerCapture={end}
         onDoubleClick={(e) => {
-          if (panTool || (e.target as Element).closest('button, .tools, [data-card], dialog')) return
+          if (drawing || panTool || (e.target as Element).closest('button, .tools, [data-card], dialog'))
+            return
           const p = inBoard(camera.current, local(e.clientX, e.clientY))
           addNote('', { x: p.x - 86, y: p.y - 45 })
         }}
       >
         <div className="tools edit-tools" role="toolbar" aria-label="白板工具">
-          <button aria-pressed={!panTool} title="选择 (V)" onClick={() => setHand(false)}>
+          <button
+            aria-pressed={!panTool && tool === 'select'}
+            title="选择 (V)"
+            onClick={() => chooseTool('select')}
+          >
             <MousePointer2 />
           </button>
-          <button aria-pressed={panTool} title="抓手 (H)" onClick={() => setHand(true)}>
+          <button aria-pressed={panTool} title="抓手 (H)" onClick={() => chooseTool('hand')}>
             <Hand />
+          </button>
+          <button
+            aria-pressed={drawing && !panTool}
+            title="画笔 (B)"
+            onClick={() => chooseTool(tool === 'pen' ? 'select' : 'pen')}
+          >
+            <PenLine />
           </button>
           <i />
           <button title="新建便签 (N)" onClick={() => addNote()}>
@@ -703,7 +827,25 @@ export function Workbench({
             <Redo2 />
           </button>
         </div>
+        {drawing && (
+          <BrushOptions
+            color={color}
+            size={size}
+            erasing={tool === 'eraser'}
+            setColor={(value) => {
+              setColor(value)
+              chooseTool('pen')
+            }}
+            setSize={(value) => {
+              setSize(value)
+              chooseTool('pen')
+            }}
+            toggle={() => chooseTool(tool === 'pen' ? 'eraser' : 'pen')}
+          />
+        )}
         <div className="tools focus-tools">
+          <PaperMenu paper={paper} change={setPaper} />
+          <i />
           <button title={'另存白板，包含原文件 (' + modifier + '+S)'} onClick={saveBoard}>
             {saved === cards ? <Check /> : <Save />}
           </button>
@@ -712,7 +854,7 @@ export function Workbench({
             {focus ? <Minimize2 /> : <Maximize2 />}
           </button>
         </div>
-        {cards.length === 0 && (
+        {cards.length === 0 && !drawing && (
           <div className="canvas-empty">
             {skin.art.board && <img src={skin.art.board} alt="" draggable={false} />}
             <h2>从一张卡片开始</h2>
@@ -726,24 +868,53 @@ export function Workbench({
         )}
         <div
           className="world"
-          style={{ transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')' }}
+          style={
+            {
+              transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')',
+              '--ui-scale': 1 / view.scale,
+            } as CSSProperties
+          }
         >
-          {cards.map((card) => (
-            <CardView
-              key={card.id}
-              card={card}
-              selected={chosen.has(card.id)}
-              multiple={selected.length > 1}
-              collect={(target) => collect(target, card)}
-              select={() => select([card.id])}
-              changed={(patch) => edit(card.id, patch)}
-              remove={() => remove([card.id])}
-              duplicate={() => duplicate([card])}
-              begin={(e, size) => begin(e, card, size)}
-            />
-          ))}
+          {cards.map((card) =>
+            card.stroke ? (
+              <InkView
+                card={card}
+                key={card.id}
+                selected={chosen.has(card.id)}
+                scale={view.scale}
+                begin={(e) => begin(e, card)}
+                select={() => select([card.id])}
+              />
+            ) : (
+              <CardView
+                key={card.id}
+                card={card}
+                selected={chosen.has(card.id)}
+                multiple={selected.length > 1}
+                collect={(target) => collect(target, card)}
+                select={() => select([card.id])}
+                changed={(patch) => edit(card.id, patch)}
+                remove={() => remove([card.id])}
+                duplicate={() => duplicate([card])}
+                begin={(e, size) => begin(e, card, size)}
+              />
+            ),
+          )}
+          <svg className="ink-preview" data-tone={color} aria-hidden="true">
+            <polyline ref={preview} strokeWidth={size / view.scale} stroke="var(--tone)" />
+          </svg>
         </div>
-        <div className="board-status">{busy ? '导入中…' : saved === cards ? '已导出白板' : '仅本次会话'}</div>
+        <div className="board-status">
+          {busy
+            ? '导入中…'
+            : tool === 'eraser'
+              ? '整笔擦除 · B 返回画笔'
+              : tool === 'pen'
+                ? '画笔 · E 擦除 · Esc 退出'
+                : saved === cards
+                  ? '已导出白板'
+                  : '仅本次会话'}
+        </div>
         <div className="tools zoom-tools">
           <button title="缩小" onClick={() => zoom(view.scale / 1.2)}>
             <Minus />

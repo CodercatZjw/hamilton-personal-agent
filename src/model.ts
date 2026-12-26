@@ -146,7 +146,8 @@ export type BoardIntent =
   | { type: 'cards'; cards: Card[] }
 export type Card = {
   id: string
-  kind: 'note' | 'image' | 'file'
+  kind: 'note' | 'image' | 'file' | 'ink'
+  stroke?: Stroke
   color: 'gold' | 'blue' | 'green' | 'violet' | 'rose'
   x: number
   y: number
@@ -157,5 +158,6 @@ export type Card = {
   file?: File
 }
 export type Point = { x: number; y: number }
+export type Stroke = { points: Point[]; size: number; neutral: boolean }
 export const describeCard = (card: Card) =>
   card.file?.name || card.title.trim() || card.body.trim().split('\n')[0] || '空白便签'

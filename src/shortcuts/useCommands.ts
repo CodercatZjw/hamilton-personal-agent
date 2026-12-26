@@ -15,7 +15,8 @@ function eventElement(event: Event) {
 }
 
 export function inArea(event: Event, area: Area) {
-  if (event.defaultPrevented || document.querySelector('dialog[open], .titlebar .menu')) return false
+  if (event.defaultPrevented || document.querySelector('dialog[open], .titlebar .menu, .paper-picker .menu'))
+    return false
   const el = eventElement(event)
   if (el?.closest('.titlebar,dialog')) return false
   const local = el?.closest<HTMLElement>('[data-keys]')?.dataset.keys
