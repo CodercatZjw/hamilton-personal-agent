@@ -97,4 +97,12 @@ npm start
 | macOS | `npm run package:mac` |
 | Linux | `npm run package:linux` |
 
+### Windows 桌面快捷方式
+
+首次在这台电脑上打包成功后，运行一次 `npm run desktop:win`，即可在当前用户的桌面创建 **The Cabinet**。直接双击会打开工作台。
+
+之后每次在本机成功生成 Windows 便携包，打包流程都会将新版本复制到 `%LOCALAPPDATA%\Programs\The Cabinet`，校验文件后再更新同一个桌面快捷方式。打包失败时保留上一版入口。已经打开的窗口会继续运行原来的版本，请先保存白板等临时内容，再从桌面重新打开。Misc 和配色偏好仍使用原来的本机数据目录。
+
+快捷方式只跟随本机打包结果，不会联网下载 GitHub 更新。删除桌面快捷方式后，后续打包会跳过同步。需要恢复时重新运行 `npm run desktop:win`。
+
 页面组件位于 `src/ui/`，白板文档和笔迹位于 `src/board/`。Misc 的卡片和本机存储位于 `src/misc/`，HTML 隔离预览协议由 `electron/widgets.cjs` 提供。视觉资源、字体与配色由皮肤目录提供，详见[皮肤开发说明](docs/skins.md)。

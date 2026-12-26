@@ -1,6 +1,7 @@
 appId: local.cabinet.codexvibe
 productName: The Cabinet - Codex Vibe
 asar: true
+afterAllArtifactBuild: ./scripts/desktop-build.cjs
 directories:
   output: release/experiment
 files:

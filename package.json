@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "icons": "node scripts/create-platform-icons.cjs",
     "start": "npm run build && electron .",
+    "desktop:win": "node scripts/desktop-build.cjs",
     "package": "npm run build && electron-builder --publish never",
     "prepackage:win": "npm run icons",
     "package:win": "npm run build && electron-builder --win portable --x64 --publish never",
