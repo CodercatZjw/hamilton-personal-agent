@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { skin } from './themes/active'
+import { palettes, usePreference } from './themes/appearance'
 import type { LibrarySection, Section } from './themes/skin'
 import { useJournal } from './shortcuts/useJournal'
 import { modifier } from './shortcuts/clipboard'
@@ -22,6 +23,7 @@ import './ui/conversation.css'
 
 document.title = skin.title + ' · Codex Vibe 实验版 · 快捷键'
 function App() {
+  const [palette, setPalette] = usePreference('palette', palettes, 'original')
   const [active, setActive] = useState<Section>('workspace')
   const [side, setSide] = useState(true)
   const [focus, setFocus] = useState(false)
@@ -117,12 +119,15 @@ function App() {
     <div
       className="workspace"
       data-skin={skin.id}
+      data-palette={palette}
       data-section={active}
       data-rail={showSide}
       data-focus={focus}
     >
       <TitleBar
         skin={skin}
+        palette={palette}
+        setPalette={setPalette}
         localSearch={() => openSearch(true)}
         help={() => openHelp(true)}
         side={showSide}

@@ -209,8 +209,8 @@
   border: 1px solid color-mix(in srgb, var(--tone) 53%, var(--panel));
   border-radius: 11px;
   box-shadow:
-    0 10px 28px #0006,
-    0 1px 2px #0002;
+    0 10px 28px var(--shadow),
+    0 1px 2px var(--shadow);
   background: linear-gradient(145deg, var(--tint), var(--panel));
 }
 .board-card[data-selected='true'] {
@@ -218,7 +218,7 @@
   border-color: var(--tone);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--tone) 22%, transparent),
-    0 12px 35px #0008;
+    0 12px 35px var(--shadow);
 }
 .handle {
   flex: none;

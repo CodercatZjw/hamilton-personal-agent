@@ -84,7 +84,7 @@ textarea {
 }
 ::selection {
   background: var(--gold);
-  color: var(--solid-ink);
+  color: var(--navy);
 }
 ::-webkit-scrollbar {
   width: 6px;
@@ -114,6 +114,7 @@ kbd {
   white-space: nowrap;
 }
 .workspace {
+  color: var(--ink);
   --left: clamp(190px, 15.6vw, 235px);
   --right: clamp(305px, 24vw, 398px);
   --gap: clamp(16px, 1.65vw, 32px);
@@ -274,7 +275,9 @@ kbd {
   color: var(--ink);
   cursor: default;
   outline-offset: -3px;
-  transition: background-color 90ms, color 90ms;
+  transition:
+    background-color 90ms,
+    color 90ms;
 }
 .window-buttons svg {
   width: 12px;
@@ -414,6 +417,32 @@ kbd {
 .results svg {
   color: var(--gold);
   width: 17px;
+}
+.palette-menu {
+  width: 168px;
+}
+.palette-menu h3 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 5px 10px 7px;
+}
+.palette-menu i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-dim);
+  background: var(--navy);
+}
+.palette-menu i[data-palette='original'] {
+  background: var(--raised);
+}
+.palette-menu button[aria-pressed='true'] {
+  color: var(--gold-bright);
+  background: var(--soft);
+}
+.palette-menu svg {
+  margin-left: auto;
 }
 .menu hr {
   border: none;

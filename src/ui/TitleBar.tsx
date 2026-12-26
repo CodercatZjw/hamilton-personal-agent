@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
   Bell,
+  Check,
   ChevronDown,
   FilePlus2,
   Keyboard,
+  Palette as PaletteIcon,
   PanelRightClose,
   PanelRightOpen,
   Plus,
@@ -11,12 +13,15 @@ import {
   StickyNote,
 } from 'lucide-react'
 import type { Section, Skin } from '../themes/skin'
+import { palettes, type Palette } from '../themes/appearance'
 import { navigation } from './sections'
 import type { RecordItem } from '../model'
 import { modifier } from '../shortcuts/clipboard'
 
 interface Props {
   skin: Skin
+  palette: Palette
+  setPalette: (value: Palette) => void
   side: boolean
   localSearch: () => void
   help: () => void
@@ -56,8 +61,19 @@ function WindowButtons() {
   )
 }
 
-export function TitleBar({ skin, localSearch, help, toggleSide, create, side, schedule, navigate }: Props) {
-  const [popup, setPopup] = useState<'add' | 'alerts' | null>(null)
+export function TitleBar({
+  skin,
+  localSearch,
+  help,
+  toggleSide,
+  create,
+  side,
+  schedule,
+  navigate,
+  palette,
+  setPalette,
+}: Props) {
+  const [popup, setPopup] = useState<'add' | 'alerts' | 'palette' | null>(null)
   useEffect(() => {
     function dismiss(e: PointerEvent) {
       if (!(e.target as Element).closest('.dropdown')) setPopup(null)
@@ -120,6 +136,36 @@ export function TitleBar({ skin, localSearch, help, toggleSide, create, side, sc
                   {action}
                 </button>
               ))}
+          </div>
+        )}
+      </div>
+      <div className="dropdown">
+        <button
+          className="icon-button"
+          title={'背景颜色 · ' + palettes[palette]}
+          aria-label="背景颜色"
+          aria-expanded={popup === 'palette'}
+          onClick={() => setPopup(popup === 'palette' ? null : 'palette')}
+        >
+          <PaletteIcon />
+        </button>
+        {popup === 'palette' && (
+          <div className="menu palette-menu" role="group" aria-label="应用背景">
+            <h3>应用背景</h3>
+            {(Object.keys(palettes) as Palette[]).map((key) => (
+              <button
+                key={key}
+                aria-pressed={key === palette}
+                onClick={() => {
+                  setPalette(key)
+                  setPopup(null)
+                }}
+              >
+                <i data-palette={key} />
+                {palettes[key]}
+                {key === palette && <Check />}
+              </button>
+            ))}
           </div>
         )}
       </div>

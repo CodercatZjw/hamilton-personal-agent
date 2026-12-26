@@ -4,7 +4,8 @@
 @import '@fontsource/libre-baskerville/latin-400-italic.css';
 
 /* Skin palette, materials and type. Component layout has no asset paths. */
-:root {
+:root,
+[data-palette='original'] {
   color-scheme: dark;
   --navy: #060e19;
   --navy-2: #0a1624;
@@ -39,4 +40,78 @@
   --card-green: #85c8b4;
   --card-violet: #ba9fd7;
   --card-rose: #d99089;
+}
+
+[data-palette='black'] {
+  color-scheme: dark;
+  --navy: #050505;
+  --navy-2: #0d0d0e;
+  --panel: #151516;
+  --raised: #222224;
+  --dialog: #141415;
+  --ink: #f7f5f0;
+  --body: #e0dedb;
+  --muted: #b3b1ae;
+  --subtle: #979692;
+  --rule: #c9c6be30;
+  --grid: #d6d3c738;
+  --shine: radial-gradient(ellipse at 67% 10%, #4939191a, transparent 70%);
+  --shadow: #0006;
+}
+
+[data-palette='light'] {
+  color-scheme: light;
+  --navy: #f8f8f6;
+  --navy-2: #f2f2ee;
+  --panel: #fffefa;
+  --raised: #fffefa;
+  --dialog: #fbfaf7;
+  --ink: #202833;
+  --body: #35404b;
+  --muted: #586373;
+  --subtle: #67707a;
+  --gold: #895918;
+  --gold-bright: #714613;
+  --gold-dim: #af7e3b;
+  --solid: linear-gradient(115deg, #f8d694, #eab463);
+  --solid-ink: #281b0e;
+  --line: #ad854e75;
+  --rule: #62553930;
+  --grid: #5b64763e;
+  --dot: #287861;
+  --danger: #b12824;
+  --shadow: #48321c12;
+  --soft: #885b1810;
+  --selected: linear-gradient(104deg, #e6b7664a, #efc77f26);
+  --shine: radial-gradient(ellipse at 67% 10%, #fffefba3, transparent 68%);
+  --card-gold: #966019;
+  --card-blue: #2c618d;
+  --card-green: #226c60;
+  --card-violet: #74518d;
+  --card-rose: #a34548;
+}
+[data-palette='light'] :is(.sidebar-illustration, .masthead-scene, .overview-illustration) {
+  filter: grayscale(1) invert(1) contrast(1.35) sepia(0.68);
+  mix-blend-mode: multiply;
+}
+[data-palette='light'] .sidebar-illustration {
+  mask-image: radial-gradient(ellipse closest-side, black 65%, transparent);
+}
+[data-palette='light'] .masthead-scene {
+  mask-image: linear-gradient(to right, transparent 32%, black 81%, transparent);
+}
+[data-palette='light'] .overview-illustration {
+  opacity: 0.15;
+}
+[data-palette='light'] .welcome img {
+  filter: brightness(0.68);
+}
+[data-palette='light'] .menu {
+  box-shadow: 0 8px 30px #46321424;
+}
+[data-palette='black'] :is(.sidebar-illustration, .masthead-scene, .overview-illustration) {
+  filter: grayscale(0.7) contrast(1.15);
+}
+[data-palette='light'] .empty-panel img {
+  filter: brightness(0.63);
 }
