@@ -26,9 +26,13 @@ import { linesOf, modifier, putObjects, splitText, type Paste } from '../shortcu
 import { primary, useCommands, useSelection } from '../shortcuts/useCommands'
 import { navigation } from './sections'
 import { Dialog, Empty, PageHeader } from './Shared'
+import type { StorageStatus } from '../misc/storage'
+import { MiscGrid, ImportButton } from '../misc/MiscGrid'
+import { htmlFile, readHtml, miscText, uiType, maxHtmlBytes } from '../misc/content'
 
 interface Props {
   section: LibrarySection
+  storage: StorageStatus
   entries: RecordItem[]
   edit: (item: RecordItem) => void
   save: (item: RecordItem) => void
@@ -38,19 +42,14 @@ interface Props {
   notify: (msg: string) => void
 }
 
-export function RecordEditor({
-  item,
-  save,
-  close,
-  remove,
-  existing,
-}: {
+export interface RecordEditorProps {
   item: RecordItem
   save: (item: RecordItem) => void
   close: () => void
   remove: (id: string) => void
   existing: boolean
-}) {
+}
+export function RecordEditor({ item, save, close, remove, existing }: RecordEditorProps) {
   const [draft, set] = useState(item)
   const [deleting, confirmDelete] = useState(false)
   const type = recordTypes[item.section]
@@ -58,7 +57,7 @@ export function RecordEditor({
     set((d) => ({ ...d, ...patch }))
     confirmDelete(false)
   }
-  const optionalTitle = item.section === 'ideas' || item.section === 'knowledge' || item.section === 'memory'
+  const optionalTitle = item.section === 'ideas' || item.section === 'memory'
   return (
     <Dialog title={(existing ? '编辑' : '添加') + type.name} close={close} className="record-editor">
       <form
@@ -206,7 +205,7 @@ export function RecordEditor({
   )
 }
 
-export function SectionPage({ section, entries, edit, save, change, undo, pin, notify }: Props) {
+export function SectionPage({ section, entries, edit, save, change, undo, pin, notify, storage }: Props) {
   const item = navigation.find((entry) => entry.id === section)!
   const Icon = item.icon
   const [filter, setFilter] = useState('全部')
@@ -217,12 +216,22 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
   const type = recordTypes[section]
   const tasks = type.mode === 'task'
   const timer = type.mode === 'timer'
-  const tags = tasks ? ['未完成', '已完成'] : timer ? ['已安排', '已暂停'] : type.tags
+  const misc = section === 'knowledge'
+  const [dropping, setDropping] = useState(false)
+  const [starred, showStarred] = useState(false)
+  const tags = tasks
+    ? ['未完成', '已完成']
+    : timer
+      ? ['已安排', '已暂停']
+      : misc
+        ? [uiType, ...type.tags.filter((t) => t !== uiType)]
+        : type.tags
   const rows = entries.filter((r) => r.section === section)
   const filtered = rows
     .filter((r) => {
       const kind = tasks || timer ? tags[Number(r.marked)] : r.tag
       return (
+        (!starred || r.marked) &&
         (filter === '全部' || filter === kind) &&
         (detailText(r) + ' ' + kind).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
       )
@@ -238,9 +247,14 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
   const selection = useSelection(filtered)
   const { selected, clear } = selection
   function append(values: RecordItem[]) {
-    if (!values.length) return
+    if (!values.length) return false
+    if (misc && values.some((r) => r.ui?.html && new Blob([r.ui.html]).size > maxHtmlBytes)) {
+      notify('单张卡片的 HTML 不能超过 8 MiB，未添加')
+      return false
+    }
     change((old) => [...values, ...old])
     setQ('')
+    showStarred(false)
     setFilter('全部')
     selection.set(values.map((r) => r.id))
     page.current?.focus({ preventScroll: true })
@@ -248,15 +262,34 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
       page.current?.querySelector('.entry[data-selected="true"]')?.scrollIntoView({ block: 'nearest' }),
     )
     notify('已添加 ' + values.length + ' 条记录 · ' + modifier + '+Z 撤销')
+    return true
   }
   const duplicate = (items: RecordItem[]) =>
     append(items.map((r) => ({ ...r, id: uid(), updated: Date.now() })))
+  async function importHTML(files: File[]) {
+    if (!files.length) return
+    try {
+      const cards = await Promise.all(files.map(readHtml))
+      append(cards)
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '无法读取 HTML 卡片')
+    }
+  }
   function paste({ objects, text, files }: Paste) {
     if (objects?.kind === 'records' && objects.items.every((r) => r.section === section)) {
       duplicate(objects.items)
       return
     }
+    if (misc && files.some(htmlFile)) {
+      void importHTML(files.filter(htmlFile))
+      return
+    }
     const lines = objects ? linesOf(objects) : files.length ? files.map((file) => file.name) : [text]
+    if (misc) {
+      append(lines.filter((t) => t.trim()).map((t) => miscText(t, filter)))
+      if (files.length) notify('已收录文件名。可直接导入 HTML 作为交互卡片。')
+      return
+    }
     const values = lines
       .filter((line) => line.trim())
       .map((line) =>
@@ -311,7 +344,31 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
   })
   return (
     <main
-      className="collection"
+      className={misc ? 'collection misc' : 'collection'}
+      data-dropping={dropping}
+      onDragOver={(e) => {
+        if (!misc) return
+        if (!e.dataTransfer.types.includes('Files') && (e.target as Element).closest('input,textarea')) {
+          setDropping(false)
+          return
+        }
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+          setDropping(false)
+      }}
+      onDrop={(e) => {
+        setDropping(false)
+        if (!misc || (!e.dataTransfer.files.length && (e.target as Element).closest('input,textarea'))) return
+        e.preventDefault()
+        const files = Array.from(e.dataTransfer.files)
+        const text = e.dataTransfer.getData('text/plain')
+        if (files.length) void importHTML(files)
+        else if (text.trim()) paste({ text, files: [] })
+      }}
       data-keys="records"
       ref={page}
       tabIndex={-1}
@@ -319,7 +376,23 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
         if (!(e.target as Element).closest('.entry,button,input')) clear()
       }}
     >
-      <PageHeader title={item.name} description={item.description}>
+      <PageHeader
+        title={item.name}
+        description={
+          misc ? (
+            <span className="store-state" data-status={storage}>
+              {storage === 'saved'
+                ? '已保存到本机'
+                : storage === 'saving'
+                  ? '正在保存…'
+                  : '本机存储失败，仅本次会话可用'}
+            </span>
+          ) : (
+            item.description
+          )
+        }
+      >
+        {misc && <ImportButton load={importHTML} />}
         <button className="gold-button" onClick={add} title={item.action + ' (N)'}>
           <Plus />
           {item.action}
@@ -332,7 +405,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
             <input
               type="search"
               aria-label="筛选本页"
-              placeholder="搜索本页"
+              placeholder={misc ? '搜索卡片、数据和来源' : '搜索本页'}
               value={q}
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
@@ -348,8 +421,21 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
           </div>
           <span className={selected.length ? 'selection-count' : ''} aria-live="polite">
             {selected.length ? '已选 ' + selected.length + ' / ' : '共 '}
-            {filtered.length} {section === 'network' ? '位' : '条'}
+            {filtered.length} {section === 'network' ? '位' : misc ? '张' : '条'}
           </span>
+          {misc && (
+            <button
+              className="icon-button"
+              title="只看星标"
+              aria-pressed={starred}
+              onClick={() => {
+                clear()
+                showStarred(!starred)
+              }}
+            >
+              <Star />
+            </button>
+          )}
           <button
             className="icon-button"
             title={alpha ? '按更新时间排序' : '按标题排序'}
@@ -391,7 +477,26 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
             仅预览任务安排，暂不执行或提醒
           </div>
         )}
-        {!filtered.length ? (
+        {misc && dropping && <div className="drop-veil">松开导入 HTML 或文字</div>}
+        {misc && (filtered.length > 0 || !rows.length) ? (
+          <MiscGrid
+            items={filtered}
+            selection={selection}
+            grid={grid}
+            save={save}
+            edit={edit}
+            pin={pin}
+            remove={(id) => {
+              change((old) => old.filter((r) => r.id !== id))
+              clear()
+              page.current?.focus({ preventScroll: true })
+              notify('已删除卡片 · ' + modifier + '+Z 撤销')
+            }}
+            notify={notify}
+            quickAdd={(value) => append([value])}
+            filter={filter}
+          />
+        ) : !filtered.length ? (
           <Empty
             icon={<Icon />}
             title={rows.length ? '没有符合条件的记录' : item.empty!}
@@ -402,6 +507,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
                 className="outline-button"
                 onClick={() => {
                   setQ('')
+                  showStarred(false)
                   setFilter('全部')
                 }}
               >

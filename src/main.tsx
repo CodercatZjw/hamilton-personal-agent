@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { skin } from './themes/active'
 import { palettes, usePreference } from './themes/appearance'
 import type { LibrarySection, Section } from './themes/skin'
-import { useJournal } from './shortcuts/useJournal'
+import { initial, useJournal } from './shortcuts/useJournal'
+import { openMisc, useMiscStorage, type MiscStore } from './misc/storage'
+import { htmlCard, isHtml, readHtml, htmlFile, sourceOf, miscText } from './misc/content'
+import { MiscEditor } from './misc/MiscEditor'
 import { modifier } from './shortcuts/clipboard'
 import { TitleBar } from './ui/TitleBar'
 import { Navigation } from './ui/Navigation'
@@ -21,17 +24,19 @@ import './layout.css'
 import './ui/sections.css'
 import './ui/conversation.css'
 
-document.title = skin.title + ' · Codex Vibe 实验版 · 快捷键'
-function App() {
+document.title = skin.title + ' · 工作台与 Misc'
+function App({ store }: { store: MiscStore }) {
   const [palette, setPalette] = usePreference('palette', palettes, 'original')
   const [active, setActive] = useState<Section>('workspace')
   const [side, setSide] = useState(true)
   const [focus, setFocus] = useState(false)
   const [cards, setCards] = useState<Card[]>([])
   const [intent, setIntent] = useState<BoardIntent | null>(null)
-  const library = useJournal<RecordItem, LibrarySection>()
+  const library = useJournal<RecordItem, LibrarySection>({ knowledge: initial(store.items) })
+  const storage = useMiscStorage(store, library.log.knowledge!.now)
   const entries = library.items
   const [editor, edit] = useState<RecordItem | null>(null)
+  const Editor = editor?.section === 'knowledge' ? MiscEditor : RecordEditor
   const [search, openSearch] = useState(false)
   const [help, openHelp] = useState(false)
   const [note, message] = useState('')
@@ -103,8 +108,15 @@ function App() {
     notify,
     history: () => navigate('chats'),
     newChat: () => selectThread(null),
-    collect: (text: string) =>
-      edit(createRecord('knowledge', { body: text, tag: '对话洞见', detail: '本地对话草稿' })),
+    collect: (m: Message) => {
+      const html = m.attachments.find(htmlFile)
+      if (html)
+        void readHtml(html)
+          .then(edit)
+          .catch((error) => notify(error.message))
+      else if (isHtml(m.text)) edit(htmlCard(sourceOf(m.text)))
+      else edit(createRecord('knowledge', { body: m.text, tag: '对话洞见', detail: '本地对话草稿' }))
+    },
     pin: async (m: Message) => {
       try {
         const linked = await Promise.all(m.attachments.map(fileCard))
@@ -159,15 +171,23 @@ function App() {
         visible={active === 'workspace'}
         cards={cards}
         setCards={setCards}
-        collect={(target, card) =>
-          edit(
-            createRecord(target, {
-              title: (card.title || card.body.trim().split('\n')[0]).slice(0, 100),
-              body: card.body,
-              detail: target === 'knowledge' ? card.file?.name || '工作台便签' : '',
-            }),
-          )
-        }
+        collect={(target, card) => {
+          if (target === 'knowledge' && card.file && htmlFile(card.file)) {
+            void readHtml(card.file)
+              .then(edit)
+              .catch((error) => notify(error.message))
+          } else if (target === 'knowledge' && card.body.trim()) {
+            const entry = miscText(card.body)
+            edit(entry.ui ? entry : { ...entry, detail: card.file?.name || '工作台便签' })
+          } else
+            edit(
+              createRecord(target, {
+                title: (card.title || card.body.trim().split('\n')[0]).slice(0, 100),
+                body: card.body,
+                detail: target === 'knowledge' ? card.file?.name || '工作台便签' : '',
+              }),
+            )
+        }}
         intent={intent}
         handled={() => setIntent(null)}
         focus={focus}
@@ -198,6 +218,7 @@ function App() {
       {active !== 'overview' && active !== 'workspace' && active !== 'chats' && (
         <SectionPage
           key={active}
+          storage={storage}
           section={active}
           entries={entries}
           edit={edit}
@@ -210,13 +231,13 @@ function App() {
       )}
       {showSide && <AgentPane {...conversation} />}
       {editor && (
-        <RecordEditor
+        <Editor
           key={editor.id}
           item={editor}
           existing={entries.some((e) => e.id === editor.id)}
           save={(r) => {
             save(r)
-            notify('已保留在本次会话中')
+            notify(r.section === 'knowledge' ? '已加入 Misc' : '已保留在本次会话中')
           }}
           close={() => edit(null)}
           remove={(id) => {
@@ -246,4 +267,5 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const store = await openMisc()
+createRoot(document.getElementById('root')!).render(<App store={store} />)

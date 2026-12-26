@@ -34,6 +34,7 @@ export interface RecordItem {
   progress: number
   marked: boolean
   updated: number
+  ui?: { html: string; label: string }
 }
 type Settings = {
   name: string
@@ -96,10 +97,10 @@ export const recordTypes: Record<LibrarySection, Settings> = {
     detail: '链接或访问方式',
   },
   knowledge: {
-    name: '知识条目',
-    title: '主题或关键结论',
-    description: '粘贴对话摘录、研究数据或界面设计思路…',
-    tags: ['数据', '摘录', '对话洞见', 'Intelligent UI', '其他'],
+    name: 'Misc 卡片',
+    title: '卡片标题',
+    description: '收录交互界面、数据、摘录和对话洞见…',
+    tags: ['数据', 'Intelligent UI', '摘录', '对话洞见', '其他'],
     detail: '来源、链接或出处',
   },
 }
@@ -124,8 +125,13 @@ export function createRecord(section: LibrarySection, initial?: Partial<RecordIt
     ...initial,
   }
 }
+export function displayTitle(item: RecordItem) {
+  if (item.section === 'knowledge' && item.title === item.body.trim().split(/\r?\n/, 1)[0].slice(0, 48))
+    return ''
+  return item.title
+}
 export function detailText(item: RecordItem) {
-  return [item.title, item.detail, item.body, item.date?.replace('T', ' ')].filter(Boolean).join('\n')
+  return [displayTitle(item), item.detail, item.body, item.date?.replace('T', ' ')].filter(Boolean).join('\n')
 }
 export interface Message {
   id: string

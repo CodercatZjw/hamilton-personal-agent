@@ -160,7 +160,7 @@ export default function CardView({
           <button title="文字记为灵感" onClick={() => collect('ideas')}>
             <Lightbulb />
           </button>
-          <button title="文字收录到知识整理" onClick={() => collect('knowledge')}>
+          <button title="收录到 Misc" onClick={() => collect('knowledge')}>
             <BookMarked />
           </button>
           {sticky && (

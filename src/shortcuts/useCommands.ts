@@ -148,7 +148,7 @@ export function useSelection<T extends { id: string }>(items: T[]) {
         if (primary(e) || e.shiftKey) e.preventDefault()
       },
       onClick(e: MouseEvent<HTMLElement>) {
-        if ((e.target as Element).closest('button')) {
+        if ((e.target as Element).closest('button,dialog,iframe,a')) {
           if (!primary(e) && !e.shiftKey) clear()
           return
         }

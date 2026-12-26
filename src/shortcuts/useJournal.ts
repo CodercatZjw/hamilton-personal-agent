@@ -25,8 +25,8 @@ export function step<T>(history: Changes<T>, back: boolean): Changes<T> {
 
 // Each collection has its own history. Undoing a deletion in Ideas never rewinds
 // a task, conversation or unrelated edit made on another page.
-export function useJournal<T, K extends string>() {
-  const [log, set] = useState<Partial<Record<K, Changes<T>>>>({})
+export function useJournal<T, K extends string>(seed?: Partial<Record<K, Changes<T>>>) {
+  const [log, set] = useState<Partial<Record<K, Changes<T>>>>(seed ?? {})
   function change(area: K, updater: (items: T[]) => T[]) {
     set((old) => {
       const history = old[area] ?? initial<T>()
@@ -41,5 +41,5 @@ export function useJournal<T, K extends string>() {
     })
   }
   const items = (Object.values(log) as Changes<T>[]).flatMap((page) => page.now)
-  return { items, change, undo }
+  return { items, change, undo, log }
 }

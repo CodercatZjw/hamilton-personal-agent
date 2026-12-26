@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, Menu, screen, session } = require('electron')
 const path = require('node:path')
+const guardFrames = require('./widgets.cjs')
 
 // Keep preview settings and temporary Chromium files separate from the main app.
 app.setName('The Cabinet - Codex Vibe')
@@ -33,6 +34,7 @@ const createWindow = () => {
   win.on('unmaximize', reportMaximized)
   win.webContents.on('did-finish-load', reportMaximized)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  guardFrames(win.webContents)
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-attach-webview', (event) => event.preventDefault())
   win.once('ready-to-show', () => win.show())

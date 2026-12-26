@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('desktop', {
   close: () => ipcRenderer.send('window:command', 'close'),
   minimize: () => ipcRenderer.send('window:command', 'minimize'),
   zoom: () => ipcRenderer.send('window:command', 'zoom'),
+  openLink: (href) => ipcRenderer.invoke('misc:open-link', href),
+  mountCard: (html) => ipcRenderer.invoke('misc:mount', html),
+  unmountCard: (url) => ipcRenderer.send('misc:unmount', url),
   onMaximized: (callback) => {
     subscribers.add(callback)
     callback(maximized)

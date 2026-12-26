@@ -1,5 +1,5 @@
 import {
-  BookOpen,
+  LayoutDashboard,
   Brain,
   CalendarClock,
   House,
@@ -97,11 +97,11 @@ export const navigation: readonly NavItem[] = [
   },
   {
     id: 'knowledge',
-    name: '零碎知识与数据',
-    icon: BookOpen,
+    name: 'Misc',
+    icon: LayoutDashboard,
     groupStart: true,
-    description: '整理值得保留的数据、摘录与对话洞见',
-    action: '记录知识',
-    empty: '还没有知识条目',
+    description: '收藏 Intelligent UI、数据与摘录',
+    action: '添加卡片',
+    empty: '还没有卡片',
   },
 ]

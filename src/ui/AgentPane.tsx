@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Skin } from '../themes/skin'
+import { htmlFile } from '../misc/content'
 import { bytes, clockText, download, stamp, uid, type Message, type Thread } from '../model'
 import { draftText, modifier, readPaste, type Paste } from '../shortcuts/clipboard'
 import { primary, useCommands, useSelection } from '../shortcuts/useCommands'
@@ -31,7 +32,7 @@ interface ConversationProps {
   update: (data: Draft) => void
   send: () => void
   pin: (message: Message) => void
-  collect: (text: string) => void
+  collect: (message: Message) => void
   newChat: () => void
   history: () => void
   notify: (text: string) => void
@@ -193,8 +194,8 @@ export function AgentPane(props: ConversationProps) {
                 ))}
               </div>
               <div className="message-actions">
-                {m.text && (
-                  <button title="摘录为知识条目" onClick={() => collect(m.text)}>
+                {(m.text || m.attachments.some(htmlFile)) && (
+                  <button title="摘录到 Misc" onClick={() => collect(m)}>
                     <BookMarked />
                   </button>
                 )}
