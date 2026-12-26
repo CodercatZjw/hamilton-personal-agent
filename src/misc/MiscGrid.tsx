@@ -15,8 +15,9 @@ import {
 import { createRecord, detailText, displayTitle, stamp, type RecordItem } from '../model'
 import { modifier, putObjects } from '../shortcuts/clipboard'
 import { primary, type useSelection } from '../shortcuts/useCommands'
-import { CardContent, SourceButton, WidgetIcon } from './CardContent'
-import { miscText, uiType } from './content'
+import { CardContent, ExternalButton, SourceButton, WidgetIcon } from './CardContent'
+import { ExpandCard } from './InlineCard'
+import { isGarden, isInline, miscText, uiType } from './content'
 import './misc.css'
 
 export function ImportButton({ load }: { load: (files: File[]) => void }) {
@@ -145,6 +146,7 @@ export function MiscGrid({
     const container = host.current
     if (!container || !grid) return
     const measure = (el: HTMLElement, height: number) => {
+      if (el === document.fullscreenElement) return
       const span = 'span ' + Math.ceil((height + 14) / 2)
       if (el.style.gridRowEnd !== span) el.style.gridRowEnd = span
     }
@@ -174,6 +176,8 @@ export function MiscGrid({
                 ? MessageCircle
                 : FileText
         const widget = r.tag === uiType
+        const inline = isInline(r)
+        const garden = inline && isGarden(r)
         return (
           <article
             key={r.id}
@@ -181,10 +185,15 @@ export function MiscGrid({
             data-entry={r.id}
             data-tone={tones[r.tag]}
             data-kind={r.tag}
+            data-inline={inline || undefined}
+            data-garden={garden || undefined}
+            aria-label={inline ? r.title : undefined}
             {...selection.itemProps(r)}
             onDoubleClick={(e) => {
               if (
-                !(e.target as Element).closest('button,dialog,p,.detail,dl,table') &&
+                !(e.target as Element).closest(
+                  'button,dialog,p,.detail,dl,table,.inline-widget,:fullscreen',
+                ) &&
                 !primary(e) &&
                 !e.shiftKey
               )
@@ -196,6 +205,12 @@ export function MiscGrid({
                 {widget ? <WidgetIcon entry={r} /> : <KindIcon />}
                 {r.tag}
               </span>
+              {inline && (
+                <span className="widget-title" title={r.title}>
+                  {r.title}
+                </span>
+              )}
+              {inline && <ExpandCard notify={notify} />}
               <button
                 className="icon-button marker"
                 title={r.marked ? '取消星标' : '星标'}
@@ -205,7 +220,7 @@ export function MiscGrid({
                 <Star />
               </button>
             </header>
-            {displayTitle(r) && (
+            {!garden && displayTitle(r) && (
               <button
                 className="entry-title"
                 title={r.title}
@@ -222,6 +237,7 @@ export function MiscGrid({
             <CardContent entry={r} notify={notify} />
             <footer className="misc-actions">
               <span title={new Date(r.updated).toLocaleString('zh-CN')}>{stamp(r.updated)}</span>
+              <ExternalButton entry={r} notify={notify} />
               <SourceButton entry={r} />
               <button
                 className="icon-button"

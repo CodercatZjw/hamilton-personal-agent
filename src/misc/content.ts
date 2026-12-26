@@ -5,6 +5,10 @@ export const uiType = 'Intelligent UI'
 export const htmlFile = (file: File) => file.type === 'text/html' || /\.html?$/i.test(file.name)
 export const maxHtmlBytes = 8 * 1024 * 1024
 export const isMonitor = (r: RecordItem) => r.tag === uiType && r.ui?.html.trim() === monitorSource.trim()
+export const isInline = (r: RecordItem) =>
+  r.tag === uiType && !!r.ui?.html && (!isMonitor(r) || !webUrl(r.detail))
+export const isGarden = (r: RecordItem) =>
+  !!r.ui && /\bid\s*=\s*["']hlm-local-garden["']/i.test(r.ui.html.slice(0, 16384))
 
 export function webUrl(text: string) {
   try {

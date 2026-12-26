@@ -15,6 +15,7 @@ function eventElement(event: Event) {
 }
 
 export function inArea(event: Event, area: Area) {
+  if (document.fullscreenElement) return false
   if (event.defaultPrevented || document.querySelector('dialog[open], .titlebar .menu, .paper-picker .menu'))
     return false
   const el = eventElement(event)

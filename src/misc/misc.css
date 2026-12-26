@@ -27,6 +27,7 @@
   background: currentColor;
 }
 .misc .collection-body {
+  container-type: inline-size;
   border: none;
   background: none;
   box-shadow: none;
@@ -381,22 +382,95 @@
 .misc-editor .actions {
   margin-top: 13px;
 }
-.misc-preview {
-  width: min(920px, 88vw);
+.misc-card[data-inline] .kind-name {
+  margin-right: auto;
 }
-.misc-preview iframe {
-  display: block;
-  width: 100%;
-  height: min(65vh, 690px);
-  border: 0;
-  border-radius: 8px;
-  background: white;
-  color-scheme: light;
+.misc-card .widget-title {
+  display: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.misc-preview .actions {
-  justify-content: space-between;
-  margin-top: 13px;
+.misc-card .expand-widget {
   color: var(--muted);
+}
+.misc-card .expand-widget:hover {
+  color: var(--tone);
+}
+.inline-widget {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: var(--widget-height, 290px);
+  overflow: hidden;
+  color: var(--muted);
+  background: var(--navy-2);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.misc-card[data-garden] .inline-widget {
+  background: var(--panel);
+  height: var(--widget-height, clamp(204px, 44cqw, 680px));
+}
+.inline-widget iframe {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color-scheme: inherit;
+}
+.misc-card[data-inline] > .widget-description {
+  margin: 0;
+  line-height: 1.7;
+  -webkit-line-clamp: 3;
+}
+.misc-card[data-inline] .misc-actions {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+@container (min-width: 796px) {
+  .misc-grid.waterfall > .misc-card[data-inline] {
+    grid-column: span 2;
+  }
+}
+.misc-grid.waterfall > .misc-card[data-garden]:has(.inline-widget[data-scene]) {
+  grid-column: 1 / -1;
+}
+.misc-card[data-garden] .inline-widget[data-scene] {
+  height: clamp(340px, calc(100vh - 314px), 720px);
+}
+.misc-card[data-inline]:fullscreen {
+  display: flex;
+  background: var(--panel);
+  color: var(--ink);
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+}
+.misc-card:fullscreen > header {
+  padding: 8px 16px;
+  gap: 18px;
+}
+.misc-card[data-inline]:fullscreen .kind-name {
+  margin: 0;
+}
+.misc-card:fullscreen .widget-title {
+  display: block;
+  margin-right: auto;
+}
+.misc-card:fullscreen :is(.entry-title, .misc-actions, .widget-description, .marker) {
+  display: none;
+}
+.misc-card[data-inline]:fullscreen .inline-widget {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+  height: auto;
 }
 @media (max-height: 730px) {
   .misc-editor .dialog-box {

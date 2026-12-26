@@ -1,5 +1,6 @@
 const { app, ipcMain, protocol, shell } = require('electron')
 const { randomUUID } = require('node:crypto')
+const inlineRuntime = require('./inline-runtime.cjs')
 
 // Only the isolated frame may use this scheme. Each preview gets its own short-lived URL.
 const scheme = 'cabinet-card'
@@ -26,7 +27,7 @@ app.whenReady().then(() => {
   protocol.handle(scheme, (request) => {
     const frame = frames.get(request.url)
     if (!frame) return new Response('Card unavailable', { status: 404 })
-    return new Response(frame.html, {
+    return new Response(frame.html + inlineRuntime, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': policy,

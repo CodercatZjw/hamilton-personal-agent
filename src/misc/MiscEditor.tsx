@@ -203,7 +203,7 @@ export function MiscEditor({ item, save, close, remove, existing }: RecordEditor
         ) : (
           <p className="help">
             {ui
-              ? '地址和 HTML 至少填一项。HTML 在隔离窗口内运行，仅支持内嵌资源。'
+              ? '地址和 HTML 至少填一项。HTML 会在卡片内自动运行，仅支持内嵌资源。'
               : draft.ui?.html
                 ? '改为普通卡片后，保存时会移除 HTML 源码。'
                 : '保存到本机的 Misc。'}

@@ -38,7 +38,9 @@ const createWindow = () => {
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-attach-webview', (event) => event.preventDefault())
   win.once('ready-to-show', () => win.show())
-  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
+    hash: process.argv.includes('--misc') ? 'misc' : '',
+  })
 }
 
 // Only the standard controls in the custom title bar accept renderer commands.

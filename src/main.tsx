@@ -24,10 +24,10 @@ import './layout.css'
 import './ui/sections.css'
 import './ui/conversation.css'
 
-document.title = skin.title + ' · 工作台与 Misc'
+document.title = skin.title + ' · Misc 内嵌卡片'
 function App({ store }: { store: MiscStore }) {
   const [palette, setPalette] = usePreference('palette', palettes, 'original')
-  const [active, setActive] = useState<Section>('workspace')
+  const [active, setActive] = useState<Section>(location.hash === '#misc' ? 'knowledge' : 'workspace')
   const [side, setSide] = useState(true)
   const [focus, setFocus] = useState(false)
   const [cards, setCards] = useState<Card[]>([])
@@ -50,7 +50,15 @@ function App({ store }: { store: MiscStore }) {
   }
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return
+      if (
+        document.fullscreenElement ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.altKey ||
+        e.shiftKey
+      )
+        return
       const key = e.key.toLowerCase()
       const dialog = document.querySelector('dialog[open]')
       if ((primary(e) && (key === '/' || e.code === 'Slash')) || key === 'f1') {

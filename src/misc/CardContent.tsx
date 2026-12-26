@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, CodeXml, Download, ExternalLink, Monitor, MonitorCog, Play } from 'lucide-react'
+import { ArrowUpRight, CodeXml, Download, ExternalLink, Monitor, MonitorCog } from 'lucide-react'
 import { download, type RecordItem } from '../model'
-import { Dialog } from '../ui/Shared'
-import { isMonitor, uiType, webUrl } from './content'
+import { InlineCard } from './InlineCard'
+import { isInline, isMonitor, uiType, webUrl } from './content'
 
 function DataView({ body }: { body: string }) {
   const lines = body.trim().split(/\r?\n/).filter(Boolean)
@@ -59,49 +58,6 @@ function DataView({ body }: { body: string }) {
   )
 }
 
-function Preview({ entry, close }: { entry: RecordItem; close: () => void }) {
-  const [url, set] = useState<string | null>()
-  const html = entry.ui!.html
-  useEffect(() => {
-    let disposed = false
-    let mounted: string | null = null
-    const host = window.desktop
-    if (!host) {
-      set(null)
-      return
-    }
-    host
-      .mountCard(html)
-      .then((value) => {
-        mounted = value
-        if (!disposed) set(value)
-        else if (value) host.unmountCard(value)
-      })
-      .catch(() => {
-        if (!disposed) set(null)
-      })
-    return () => {
-      disposed = true
-      if (mounted) host.unmountCard(mounted)
-    }
-  }, [html])
-  return (
-    <Dialog title={entry.title} close={close} className="misc-preview">
-      {url ? (
-        <iframe sandbox="allow-scripts" referrerPolicy="no-referrer" src={url} title={entry.title} />
-      ) : (
-        <p>{url === null ? '无法载入，请检查 HTML 文件。' : '正在载入…'}</p>
-      )}
-      <footer className="actions">
-        <small>本地隔离运行 · 关闭后重置交互状态</small>
-        <button className="outline-button" onClick={close}>
-          关闭
-        </button>
-      </footer>
-    </Dialog>
-  )
-}
-
 export function saveSource(record: RecordItem) {
   if (!record.ui?.html) return
   const filename = isMonitor(record)
@@ -110,19 +66,39 @@ export function saveSource(record: RecordItem) {
   download(new Blob([record.ui.html], { type: 'text/html;charset=utf-8' }), filename + '.html')
 }
 
-export function CardContent({ entry: r, notify }: { entry: RecordItem; notify: (text: string) => void }) {
-  const [preview, open] = useState(false)
+type Props = { entry: RecordItem; notify: (text: string) => void }
+
+async function openUrl(url: string, notify: Props['notify']) {
+  if (!url) return
+  try {
+    if (!(await window.desktop?.openLink(url))) throw Error()
+  } catch {
+    notify('无法调用浏览器，可在编辑卡片中复制地址')
+  }
+}
+
+export function ExternalButton({ entry, notify }: Props) {
+  const url = webUrl(entry.detail)
+  if (!isInline(entry) || !url) return null
+  return (
+    <button className="icon-button" title={'在浏览器中打开 ' + url} onClick={() => openUrl(url, notify)}>
+      <ExternalLink />
+    </button>
+  )
+}
+
+export function CardContent({ entry: r, notify }: Props) {
   const url = webUrl(r.detail)
   const monitor = isMonitor(r)
   const direct = monitor && url === 'https://127.0.0.1:37691/'
-  async function openLink() {
-    if (!url) return
-    try {
-      if (!(await window.desktop?.openLink(url))) throw Error()
-    } catch {
-      notify('无法调用浏览器，可在编辑卡片中复制地址')
-    }
-  }
+  const openLink = () => openUrl(url, notify)
+  if (isInline(r))
+    return (
+      <>
+        <InlineCard entry={r} />
+        {r.body && <p className="widget-description">{r.body}</p>}
+      </>
+    )
   if (r.tag === uiType)
     return (
       <>
@@ -145,12 +121,6 @@ export function CardContent({ entry: r, notify }: { entry: RecordItem; notify: (
           </div>
         )}
         <div className="widget-actions">
-          {r.ui?.html && (!monitor || !url) && (
-            <button className="run-card" onClick={() => open(true)}>
-              <Play />
-              运行卡片
-            </button>
-          )}
           {url && (
             <button title={url} className="run-card" onClick={openLink}>
               {r.ui?.label || '打开链接'}
@@ -158,7 +128,6 @@ export function CardContent({ entry: r, notify }: { entry: RecordItem; notify: (
             </button>
           )}
         </div>
-        {preview && <Preview entry={r} close={() => open(false)} />}
       </>
     )
   return (
