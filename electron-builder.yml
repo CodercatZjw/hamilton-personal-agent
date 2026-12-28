@@ -14,6 +14,10 @@ win:
   target: portable
 portable:
   artifactName: The Cabinet - Codex Vibe.exe
+  # In electron-builder 26.18, true leaves UNPACK_DIR_NAME unset. Each
+  # launch uses its own $PLUGINSDIR so a second launch cannot clean up
+  # files still needed by the first instance waiting in the tray.
+  unpackDirName: true
 mac:
   icon: build/icon.icns
   target: dmg

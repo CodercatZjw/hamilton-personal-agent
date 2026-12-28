@@ -17,6 +17,7 @@ import { Workbench } from './ui/Workbench'
 import { RecordEditor, SectionPage } from './ui/SectionPage'
 import { SearchDialog } from './ui/SearchDialog'
 import { ShortcutsDialog } from './ui/ShortcutsDialog'
+import { SettingsDialog, useDesktopSettings } from './ui/SettingsDialog'
 import { primary } from './shortcuts/useCommands'
 import { createRecord, type BoardIntent, type Card, type Message, type RecordItem } from './model'
 import { fileCard, makeNote } from './board/document'
@@ -24,7 +25,7 @@ import './layout.css'
 import './ui/sections.css'
 import './ui/conversation.css'
 
-document.title = skin.title + ' · Misc 内嵌卡片'
+document.title = skin.title + ' · 个人工作台'
 function App({ store }: { store: MiscStore }) {
   const [palette, setPalette] = usePreference('palette', palettes, 'original')
   const [active, setActive] = useState<Section>(location.hash === '#misc' ? 'knowledge' : 'workspace')
@@ -39,6 +40,8 @@ function App({ store }: { store: MiscStore }) {
   const Editor = editor?.section === 'knowledge' ? MiscEditor : RecordEditor
   const [search, openSearch] = useState(false)
   const [help, openHelp] = useState(false)
+  const [settings, openSettings] = useState(location.hash === '#settings')
+  const preferences = useDesktopSettings(settings)
   const [note, message] = useState('')
   const timeout = useRef<number | undefined>(undefined)
   const { threads, selectThread, addThreads, removeThreads, undoThreads, ...chat } = useChats()
@@ -61,7 +64,11 @@ function App({ store }: { store: MiscStore }) {
         return
       const key = e.key.toLowerCase()
       const dialog = document.querySelector('dialog[open]')
-      if ((primary(e) && (key === '/' || e.code === 'Slash')) || key === 'f1') {
+      if (primary(e) && (key === ',' || e.code === 'Comma')) {
+        if (dialog && !dialog.matches('.settings-dialog')) return
+        e.preventDefault()
+        if (!e.repeat) openSettings((old) => !old)
+      } else if ((primary(e) && (key === '/' || e.code === 'Slash')) || key === 'f1') {
         if (dialog && !dialog.matches('.shortcuts-dialog')) return
         e.preventDefault()
         if (!e.repeat) openHelp((old) => !old)
@@ -78,9 +85,14 @@ function App({ store }: { store: MiscStore }) {
     }
     const prevent = (e: DragEvent) => e.preventDefault()
     document.addEventListener('keydown', shortcut)
+    const unsubscribe = window.desktop?.onOpenPage((page) => {
+      if (page === 'settings') openSettings(true)
+      else if (page === 'misc') navigate('knowledge')
+    })
     window.addEventListener('drop', prevent)
     window.addEventListener('dragover', prevent)
     return () => {
+      unsubscribe?.()
       document.removeEventListener('keydown', shortcut)
       window.removeEventListener('drop', prevent)
       window.removeEventListener('dragover', prevent)
@@ -150,6 +162,8 @@ function App({ store }: { store: MiscStore }) {
         setPalette={setPalette}
         localSearch={() => openSearch(true)}
         help={() => openHelp(true)}
+        settings={() => openSettings(true)}
+        keepOpen={!!preferences.state?.keepOpen}
         side={showSide}
         create={create}
         navigate={navigate}
@@ -267,6 +281,7 @@ function App({ store }: { store: MiscStore }) {
           close={() => openSearch(false)}
         />
       )}
+      {settings && <SettingsDialog close={() => openSettings(false)} preferences={preferences} />}
       {note && (
         <div className="toast" role="status">
           {note}

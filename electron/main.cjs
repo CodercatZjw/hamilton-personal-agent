@@ -1,12 +1,37 @@
 const { app, BrowserWindow, ipcMain, Menu, screen, session } = require('electron')
 const path = require('node:path')
 const guardFrames = require('./widgets.cjs')
+const createTray = require('./tray.cjs')
+const { appId, trayLaunch } = require('./startup.cjs')
 
 // Keep preview settings and temporary Chromium files separate from the main app.
 app.setName('The Cabinet - Codex Vibe')
 app.setPath('userData', path.join(app.getPath('appData'), app.getName()))
+if (process.platform === 'win32') app.setAppUserModelId(appId)
 
-const createWindow = () => {
+let mainWindow = null
+let tray = null
+let quitting = false
+
+function requestedPage(argv) {
+  if (argv.includes('--settings')) return 'settings'
+  if (argv.includes('--misc')) return 'misc'
+  return ''
+}
+
+function show(page = '') {
+  if (quitting) return
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow(page)
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+  if (page) mainWindow.webContents.send('window:open', page)
+}
+
+function createWindow(page) {
   const area = screen.getPrimaryDisplay().workArea
   const width = Math.min(1448, area.width - (area.width > 1200 ? 52 : 16))
   const height = Math.min(1086, area.height - (area.height > 780 ? 36 : 16))
@@ -27,6 +52,15 @@ const createWindow = () => {
       nodeIntegration: false,
     },
   })
+  mainWindow = win
+  win.on('close', (event) => {
+    if (quitting || !tray?.keepOpen()) return
+    event.preventDefault()
+    win.hide()
+  })
+  win.once('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
 
   // OS shortcuts and double-clicking the title bar can also change the window state.
   const reportMaximized = () => win.webContents.send('window:maximized', win.isMaximized())
@@ -37,10 +71,10 @@ const createWindow = () => {
   guardFrames(win.webContents)
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-attach-webview', (event) => event.preventDefault())
-  win.once('ready-to-show', () => win.show())
-  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
-    hash: process.argv.includes('--misc') ? 'misc' : '',
+  win.once('ready-to-show', () => {
+    if (!quitting && !win.isDestroyed()) win.show()
   })
+  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: page })
 }
 
 // Only the standard controls in the custom title bar accept renderer commands.
@@ -60,7 +94,7 @@ ipcMain.on('window:command', (event, command) => {
   }
 })
 
-app.whenReady().then(() => {
+function start() {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   session.defaultSession.on('will-download', (event, item, sender) => {
     if (!item.getURL().startsWith('blob:')) {
@@ -78,11 +112,26 @@ app.whenReady().then(() => {
         if (!sender.isDestroyed()) sender.send('board:export', state)
       })
   })
-  createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  tray = createTray({ show, getWindow: () => mainWindow })
+  const page = requestedPage(process.argv)
+  // A login launch only needs the tray. Create the renderer on first open.
+  if (page || !tray.available() || !trayLaunch(process.argv)) show(page)
+  app.on('activate', () => show())
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const page = requestedPage(argv)
+    if (!page && trayLaunch(argv)) return
+    show(page)
   })
-})
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+  app.on('before-quit', () => {
+    quitting = true
+  })
+  app.on('window-all-closed', () => {
+    if (!quitting && (process.platform !== 'darwin' || tray?.available())) app.quit()
+  })
+  app.whenReady().then(start)
+}

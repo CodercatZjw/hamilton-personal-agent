@@ -61,6 +61,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
             ['取消选择或退出编辑', 'Esc'],
             ['搜索本页', mod + ' F'],
             ['全局搜索', mod + ' K'],
+            ['打开设置', mod + ' ,'],
             ['查看快捷键', mod + ' / 或 F1'],
           ]}
         />

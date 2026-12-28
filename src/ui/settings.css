@@ -1,0 +1,126 @@
+.settings-dialog {
+  width: min(504px, 90vw);
+}
+.settings-dialog .dialog-box {
+  padding: 22px 24px 21px;
+}
+.settings-dialog .dialog-head {
+  margin-bottom: 21px;
+}
+.settings-dialog h3 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+  margin: 0 0 9px 1px;
+}
+.settings-list {
+  background: var(--navy-2);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.settings-row {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  padding: 17px 16px;
+  text-align: left;
+  outline-offset: -3px;
+}
+.settings-row + .settings-row {
+  border-top: 1px solid var(--rule);
+}
+.settings-row:hover:not(:disabled) {
+  background: var(--soft);
+}
+.settings-row:disabled {
+  opacity: 0.75;
+}
+.settings-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+.setting-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--gold-bright);
+}
+.setting-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.setting-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+.setting-copy strong {
+  color: var(--ink);
+  line-height: 1.4;
+  font-weight: 550;
+  font-size: 15px;
+}
+.setting-copy small {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  width: 40px;
+  height: 23px;
+  flex: none;
+  padding: 3px;
+  border-radius: 20px;
+  border: 1px solid var(--subtle);
+  background: var(--soft);
+}
+.setting-toggle::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.16s ease;
+}
+.settings-row[aria-checked='true'] .setting-toggle {
+  background: var(--solid);
+  border-color: var(--gold);
+}
+.settings-row[aria-checked='true'] .setting-toggle::before {
+  transform: translateX(17px);
+  background: var(--solid-ink);
+}
+.settings-error {
+  margin-top: 13px;
+  color: var(--danger);
+  font-size: 13px;
+}
+.tray-help {
+  display: flex;
+  gap: 9px;
+  margin: 15px 1px 0;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.tray-help svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .setting-toggle::before {
+    transition: none;
+  }
+}

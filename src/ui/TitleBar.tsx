@@ -10,6 +10,7 @@ import {
   PanelRightOpen,
   Plus,
   Search,
+  Settings,
   StickyNote,
 } from 'lucide-react'
 import type { Section, Skin } from '../themes/skin'
@@ -25,13 +26,15 @@ interface Props {
   side: boolean
   localSearch: () => void
   help: () => void
+  settings: () => void
+  keepOpen: boolean
   toggleSide: () => void
   create: (target: Section | 'file') => void
   navigate: (target: Section) => void
   schedule: RecordItem[]
 }
 
-function WindowButtons() {
+function WindowButtons({ keepOpen }: { keepOpen: boolean }) {
   const shell = window.desktop
   const [maximized, setMaximized] = useState(false)
   useEffect(() => shell?.onMaximized(setMaximized), [shell])
@@ -52,7 +55,12 @@ function WindowButtons() {
           )}
         </svg>
       </button>
-      <button className="window-close" title="关闭" aria-label="关闭" onClick={shell?.close}>
+      <button
+        className="window-close"
+        title={keepOpen ? '关闭到系统托盘' : '关闭'}
+        aria-label="关闭"
+        onClick={shell?.close}
+      >
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M1 1l10 10M11 1 1 11" />
         </svg>
@@ -65,6 +73,8 @@ export function TitleBar({
   skin,
   localSearch,
   help,
+  settings,
+  keepOpen,
   toggleSide,
   create,
   side,
@@ -82,7 +92,7 @@ export function TitleBar({
       if (
         e.key === 'Escape' ||
         e.key === 'F1' ||
-        ((e.ctrlKey || e.metaKey) && ['k', 'f', '/'].includes(e.key.toLowerCase()))
+        ((e.ctrlKey || e.metaKey) && ['k', 'f', '/', ','].includes(e.key.toLowerCase()))
       )
         setPopup(null)
     }
@@ -217,6 +227,14 @@ export function TitleBar({
         )}
       </div>
       <button
+        className="icon-button"
+        title={'设置 (' + modifier + '+,)'}
+        aria-label="设置"
+        onClick={settings}
+      >
+        <Settings />
+      </button>
+      <button
         className="profile"
         onClick={toggleSide}
         title={side ? '收起参谋栏' : '展开参谋栏'}
@@ -225,7 +243,7 @@ export function TitleBar({
         <img src={skin.art.avatar} alt={skin.agentName} />
         {side ? <PanelRightClose /> : <PanelRightOpen />}
       </button>
-      <WindowButtons />
+      <WindowButtons keepOpen={keepOpen} />
     </header>
   )
 }

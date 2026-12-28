@@ -3,10 +3,9 @@ const { app, shell } = require('electron')
 const { createHash, randomUUID } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
+const { name, appId: id, ownsDesktopLink, migrateLogin } = require('../electron/startup.cjs')
 
 const [source, home, action] = process.argv.slice(2)
-const name = 'The Cabinet'
-const id = 'local.cabinet.codexvibe'
 
 async function digest(file) {
   const hash = createHash('sha256')
@@ -14,16 +13,11 @@ async function digest(file) {
   return hash.digest('hex')
 }
 
-function owns(link) {
-  const relative = path.relative(home, link.target)
-  return link.appUserModelId === id && /^app-[a-f0-9]{16}[\\/]The Cabinet\.exe$/i.test(relative)
-}
-
 async function install() {
   const desktop = app.getPath('desktop')
   const shortcut = path.join(desktop, name + '.lnk')
   const old = fs.existsSync(shortcut) ? shell.readShortcutLink(shortcut) : null
-  if (old && !owns(old)) throw Error('已有同名的其他快捷方式，未覆盖。')
+  if (old && !ownsDesktopLink(old, home)) throw Error('已有同名的其他快捷方式，未覆盖。')
   if (!old && action !== '--install') return
   if (!fs.existsSync(source)) throw Error('请先运行 npm run package:win 生成 Windows 程序。')
 
@@ -59,8 +53,16 @@ async function install() {
       iconIndex: 0,
     })
     const checked = ok && shell.readShortcutLink(staged)
-    if (!checked || !owns(checked) || checked.target !== target) throw Error('快捷方式校验失败。')
-    fs.renameSync(staged, shortcut)
+    if (!checked || !ownsDesktopLink(checked, home) || checked.target !== target)
+      throw Error('快捷方式校验失败。')
+    const previous = old?.target ?? source
+    migrateLogin(previous, target)
+    try {
+      fs.renameSync(staged, shortcut)
+    } catch (error) {
+      migrateLogin(target, previous)
+      throw error
+    }
   } finally {
     if (fs.existsSync(staged)) fs.unlinkSync(staged)
   }
