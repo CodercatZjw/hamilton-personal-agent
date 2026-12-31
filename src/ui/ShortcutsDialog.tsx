@@ -66,7 +66,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
           ]}
         />
         <KeyGroup
-          title="工作台"
+          title="白板"
           icon={Layers}
           rows={[
             ['新建便签', 'N'],

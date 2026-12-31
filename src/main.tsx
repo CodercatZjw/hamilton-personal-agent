@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { skin } from './themes/active'
 import { palettes, usePreference } from './themes/appearance'
-import type { LibrarySection, Section } from './themes/skin'
-import { initial, useJournal } from './shortcuts/useJournal'
-import { openMisc, useMiscStorage, type MiscStore } from './misc/storage'
+import type { Section } from './themes/skin'
+import { openLibrary, useLibrary, type LibraryStore } from './misc/storage'
 import { htmlCard, isHtml, readHtml, htmlFile, sourceOf, miscText } from './misc/content'
 import { MiscEditor } from './misc/MiscEditor'
 import { modifier } from './shortcuts/clipboard'
@@ -26,16 +25,15 @@ import './ui/sections.css'
 import './ui/conversation.css'
 
 document.title = skin.title + ' · 个人工作台'
-function App({ store }: { store: MiscStore }) {
+function App({ store }: { store: LibraryStore }) {
   const [palette, setPalette] = usePreference('palette', palettes, 'original')
-  const [active, setActive] = useState<Section>(location.hash === '#misc' ? 'knowledge' : 'workspace')
-  const [side, setSide] = useState(true)
+  const [active, setActive] = useState<Section>(location.hash === '#misc' ? 'knowledge' : 'overview')
+  const [side, setSide] = useState(false)
   const [focus, setFocus] = useState(false)
   const [cards, setCards] = useState<Card[]>([])
   const [intent, setIntent] = useState<BoardIntent | null>(null)
-  const library = useJournal<RecordItem, LibrarySection>({ knowledge: initial(store.items) })
-  const storage = useMiscStorage(store, library.log.knowledge!.now)
-  const entries = library.items
+  const library = useLibrary(store)
+  const { entries, storage } = library
   const [editor, edit] = useState<RecordItem | null>(null)
   const Editor = editor?.section === 'knowledge' ? MiscEditor : RecordEditor
   const [search, openSearch] = useState(false)
@@ -153,6 +151,7 @@ function App({ store }: { store: MiscStore }) {
       data-skin={skin.id}
       data-palette={palette}
       data-section={active}
+      data-storage={storage}
       data-rail={showSide}
       data-focus={focus}
     >
@@ -200,13 +199,13 @@ function App({ store }: { store: MiscStore }) {
               .catch((error) => notify(error.message))
           } else if (target === 'knowledge' && card.body.trim()) {
             const entry = miscText(card.body)
-            edit(entry.ui ? entry : { ...entry, detail: card.file?.name || '工作台便签' })
+            edit(entry.ui ? entry : { ...entry, detail: card.file?.name || '白板便签' })
           } else
             edit(
               createRecord(target, {
                 title: (card.title || card.body.trim().split('\n')[0]).slice(0, 100),
                 body: card.body,
-                detail: target === 'knowledge' ? card.file?.name || '工作台便签' : '',
+                detail: target === 'knowledge' ? card.file?.name || '白板便签' : '',
               }),
             )
         }}
@@ -225,6 +224,7 @@ function App({ store }: { store: MiscStore }) {
           onSelect={navigate}
           openThread={openThread}
           edit={edit}
+          save={save}
         />
       )}
       {active === 'chats' && (
@@ -256,10 +256,11 @@ function App({ store }: { store: MiscStore }) {
         <Editor
           key={editor.id}
           item={editor}
+          entries={entries}
           existing={entries.some((e) => e.id === editor.id)}
           save={(r) => {
             save(r)
-            notify(r.section === 'knowledge' ? '已加入 Misc' : '已保留在本次会话中')
+            notify(entries.some((e) => e.id === r.id) ? '已更新记录' : '已添加记录')
           }}
           close={() => edit(null)}
           remove={(id) => {
@@ -282,7 +283,12 @@ function App({ store }: { store: MiscStore }) {
         />
       )}
       {settings && <SettingsDialog close={() => openSettings(false)} preferences={preferences} />}
-      {note && (
+      {storage === 'failed' ? (
+        <div className="toast storage-warning" role="alert">
+          {store.db ? '保存失败，请先重试再退出。' : '读取本机记录失败，已停止写入。请保留本次修改后重启。'}
+          {store.db && <button className="text-link" onClick={library.retry}>重试保存</button>}
+        </div>
+      ) : note && (
         <div className="toast" role="status">
           {note}
         </div>
@@ -290,5 +296,6 @@ function App({ store }: { store: MiscStore }) {
     </div>
   )
 }
-const store = await openMisc()
+const demo = window.desktop?.isDemo ? (await import('./demo')).exampleRecords() : []
+const store = await openLibrary(demo)
 createRoot(document.getElementById('root')!).render(<App store={store} />)

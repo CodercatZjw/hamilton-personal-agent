@@ -71,7 +71,7 @@ export function MiscEditor({ item, save, close, remove, existing }: RecordEditor
     close()
   }
   return (
-    <Dialog title={existing ? '编辑卡片' : '添加到 Misc'} close={close} className="misc-editor">
+    <Dialog title={existing ? '编辑卡片' : '添加到卡片库'} close={close} className="misc-editor">
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -103,7 +103,7 @@ export function MiscEditor({ item, save, close, remove, existing }: RecordEditor
             data-initial
             value={draft.title}
             maxLength={160}
-            placeholder={ui ? '监控面板' : '给这张卡片起个名字'}
+            placeholder={ui ? '例如，月相模拟器' : '给这张卡片起个名字'}
             onChange={(e) => patch({ title: e.target.value })}
           />
         </label>
@@ -206,7 +206,7 @@ export function MiscEditor({ item, save, close, remove, existing }: RecordEditor
               ? '地址和 HTML 至少填一项。HTML 会在卡片内自动运行，仅支持内嵌资源。'
               : draft.ui?.html
                 ? '改为普通卡片后，保存时会移除 HTML 源码。'
-                : '保存到本机的 Misc。'}
+                : window.desktop?.isDemo ? '演示内容退出后重置。' : '保存到本机卡片库。'}
           </p>
         )}
         <footer className="actions">

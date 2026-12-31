@@ -16,6 +16,7 @@ ipcRenderer.on('window:maximized', (_, value) => {
 })
 
 contextBridge.exposeInMainWorld('desktop', {
+  isDemo: process.argv.includes('--cabinet-demo'),
   isMac: process.platform === 'darwin',
   close: () => ipcRenderer.send('window:command', 'close'),
   minimize: () => ipcRenderer.send('window:command', 'minimize'),

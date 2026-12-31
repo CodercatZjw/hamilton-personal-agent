@@ -19,9 +19,9 @@ import memory from './art/memory.svg'
 const hamilton: Skin = {
   id: 'hamilton',
   title: 'The Cabinet',
-  subtitle: '我的个人 AI Agent 工作台',
+  subtitle: '个人工作台',
   agentName: 'Hamilton',
-  agentRole: '你的个人 AI 参谋',
+  agentRole: 'Personal Agent · AI 待开发',
   sidebarMotto: ['THE', 'CABINET', 'OF MY', 'AI AGENT'],
   art: {
     avatar,

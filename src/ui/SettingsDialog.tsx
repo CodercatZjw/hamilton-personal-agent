@@ -89,6 +89,7 @@ function SwitchRow({
 }
 
 function loginDescription(state?: DesktopSettings) {
+  if (window.desktop?.isDemo) return '演示模式不支持开机自启。'
   if (!window.desktop) return '请在桌面应用中设置。'
   if (!state) return '正在读取系统设置…'
   switch (state.startup) {
@@ -159,7 +160,7 @@ export function SettingsDialog({
           <span>
             {window.desktop?.isMac
               ? '点按菜单栏图标可显示主窗口或退出应用。'
-              : '单击托盘图标恢复窗口，右键选择“退出 The Cabinet”可完全退出。'}
+              : '单击托盘图标恢复窗口，右键选择“退出 The Cabinet Workspace”可完全退出。'}
           </span>
         </footer>
       )}

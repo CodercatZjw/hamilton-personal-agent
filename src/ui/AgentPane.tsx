@@ -135,7 +135,7 @@ export function AgentPane(props: ConversationProps) {
         <div>
           <h2>{skin.agentName}</h2>
           <p>{skin.agentRole}</p>
-          <span className="offline">本地草稿 · 未连接 AI</span>
+          <span className="offline">{full && 'AI 待开发 · '}草稿仅限本次会话</span>
         </div>
         <button
           className="icon-button"
@@ -164,8 +164,8 @@ export function AgentPane(props: ConversationProps) {
         {!count ? (
           <button className="welcome" onClick={focus}>
             {skin.art.conversation && <img src={skin.art.conversation} alt="" />}
-            <h3>与 {skin.agentName} 开始对话</h3>
-            <p>消息只留在本次会话中</p>
+            <h3>给 {skin.agentName} 写个草稿</h3>
+            <p>尚未接入 AI。可将草稿收进卡片库。</p>
           </button>
         ) : (
           thread!.messages.map((m) => (
@@ -195,11 +195,11 @@ export function AgentPane(props: ConversationProps) {
               </div>
               <div className="message-actions">
                 {(m.text || m.attachments.some(htmlFile)) && (
-                  <button title="摘录到 Misc" onClick={() => collect(m)}>
+                  <button title="摘录到卡片库" onClick={() => collect(m)}>
                     <BookMarked />
                   </button>
                 )}
-                <button title="放到工作台" onClick={() => pin(m)}>
+                <button title="放到白板" onClick={() => pin(m)}>
                   <StickyNote />
                 </button>
                 <span>草稿 · {clockText(m.time)}</span>
@@ -212,7 +212,7 @@ export function AgentPane(props: ConversationProps) {
         <section className="suggestions">
           <h3>
             <Sparkles />
-            快捷提问
+            草稿模板
           </h3>
           {shortcuts.map(({ title, icon: Icon }) => (
             <button key={title} onClick={() => prompt(title)}>
@@ -244,7 +244,7 @@ export function AgentPane(props: ConversationProps) {
           ref={input}
           onFocus={clear}
           value={draft.text}
-          placeholder={'与 ' + skin.agentName + ' 对话…'}
+          placeholder="写下想问的问题…"
           onChange={(e) => update({ ...draft, text: e.target.value })}
           onPaste={(e) => {
             const payload = readPaste(e.clipboardData)

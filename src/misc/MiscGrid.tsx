@@ -115,7 +115,7 @@ function Capture({ quickAdd, filter, edit, items }: Pick<Props, 'quickAdd' | 'fi
         </button>
         <button
           className="save-quick"
-          title={'保存到 Misc (' + modifier + '+Enter)'}
+          title={'保存到卡片库 (' + modifier + '+Enter)'}
           disabled={!text.trim()}
           onClick={store}
         >
@@ -248,7 +248,7 @@ export function MiscGrid({
               >
                 <Copy />
               </button>
-              <button className="icon-button" title="文字放到工作台" onClick={() => pin(detailText(r))}>
+              <button className="icon-button" title="文字放到白板" onClick={() => pin(detailText(r))}>
                 <StickyNote />
               </button>
               <button className="icon-button" title="编辑卡片" onClick={() => edit(r)}>

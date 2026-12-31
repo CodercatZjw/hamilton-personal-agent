@@ -2,13 +2,13 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const artifactName = 'The Cabinet - Codex Vibe.exe'
+const artifactName = 'The Cabinet Workspace.exe'
 function sync(artifact, install) {
   if (process.platform !== 'win32') {
     if (install) throw Error('请在 Windows 上创建桌面快捷方式。')
     return
   }
-  const home = path.join(process.env.LOCALAPPDATA, 'Programs', 'The Cabinet')
+  const home = path.join(process.env.LOCALAPPDATA, 'Programs', 'The Cabinet Workspace')
   if (!install && !fs.existsSync(home)) return
   const args = [path.join(__dirname, 'desktop-link.cjs'), path.resolve(artifact), home]
   if (install) args.push('--install')

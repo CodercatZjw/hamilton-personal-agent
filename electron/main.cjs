@@ -2,12 +2,14 @@ const { app, BrowserWindow, ipcMain, Menu, screen, session } = require('electron
 const path = require('node:path')
 const guardFrames = require('./widgets.cjs')
 const createTray = require('./tray.cjs')
-const { appId, trayLaunch } = require('./startup.cjs')
+const { appId, name, trayLaunch } = require('./startup.cjs')
 
 // Keep preview settings and temporary Chromium files separate from the main app.
-app.setName('The Cabinet - Codex Vibe')
+const demo = process.argv.includes('--demo')
+app.setName(name + (demo ? ' Demo' : ''))
 app.setPath('userData', path.join(app.getPath('appData'), app.getName()))
-if (process.platform === 'win32') app.setAppUserModelId(appId)
+app.setPath('sessionData', app.getPath('userData'))
+if (process.platform === 'win32') app.setAppUserModelId(appId + (demo ? '.demo' : ''))
 
 let mainWindow = null
 let tray = null
@@ -50,6 +52,7 @@ function createWindow(page) {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      ...(demo && { additionalArguments: ['--cabinet-demo'], partition: 'cabinet-demo' }),
     },
   })
   mainWindow = win
@@ -96,7 +99,8 @@ ipcMain.on('window:command', (event, command) => {
 
 function start() {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
-  session.defaultSession.on('will-download', (event, item, sender) => {
+  const current = demo ? session.fromPartition('cabinet-demo') : session.defaultSession
+  current.on('will-download', (event, item, sender) => {
     if (!item.getURL().startsWith('blob:')) {
       event.preventDefault()
       return
@@ -112,6 +116,11 @@ function start() {
         if (!sender.isDestroyed()) sender.send('board:export', state)
       })
   })
+  if (demo) {
+    ipcMain.handle('settings:read', () => ({ startup: 'unsupported', tray: false, keepOpen: false }))
+    show()
+    return
+  }
   tray = createTray({ show, getWindow: () => mainWindow })
   const page = requestedPage(process.argv)
   // A login launch only needs the tray. Create the renderer on first open.
@@ -131,7 +140,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true
   })
   app.on('window-all-closed', () => {
-    if (!quitting && (process.platform !== 'darwin' || tray?.available())) app.quit()
+    if (!quitting && (demo || process.platform !== 'darwin' || tray?.available())) app.quit()
   })
   app.whenReady().then(start)
 }

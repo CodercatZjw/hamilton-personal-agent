@@ -34,7 +34,7 @@
   font-family: var(--display);
   font-weight: 550;
   font-size: 13px;
-  white-space: nowrap;
+  text-wrap: balance;
   color: var(--body);
 }
 .offline {

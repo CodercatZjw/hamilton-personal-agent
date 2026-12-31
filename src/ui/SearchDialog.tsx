@@ -4,6 +4,7 @@ import { describeCard, detailText, type Card, type RecordItem, type Thread } fro
 import type { Section } from '../themes/skin'
 import { Dialog } from './Shared'
 import { navigation } from './sections'
+import { indexRecords } from '../connections'
 
 interface Props {
   entries: RecordItem[]
@@ -28,6 +29,7 @@ export function SearchDialog({
   const [q, setQ] = useState('')
   const [index, choose] = useState(0)
   const term = q.trim().toLowerCase()
+  const records = indexRecords(entries)
   const matches = [
     ...cards.map((c) => ({
       title: describeCard(c),
@@ -38,7 +40,7 @@ export function SearchDialog({
     })),
     ...entries.map((r) => ({
       title: r.title,
-      terms: detailText(r) + ' ' + r.tag,
+      terms: detailText(r) + ' ' + r.tag + ' ' + records.terms(r),
       icon: FileText,
       kind: navigation.find((n) => n.id === r.section)!.name,
       run: () => edit(r),

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星轨拍摄预演</title>
+<style>
+:root{color-scheme:dark;--g:#efc689;--muted:#b3c9da}
+*{box-sizing:border-box}
+body{margin:0;background:#06101c;color:#f9efd9;font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+main{margin:auto;max-width:900px;background:linear-gradient(160deg,#13293d,#0a1626);border-radius:12px;overflow:hidden;container-type:inline-size}
+figure{position:relative;margin:0}
+canvas{display:block;width:100%;aspect-ratio:2.47;object-fit:cover}
+figcaption{position:absolute;top:7%;left:5%;font:italic 500 clamp(21px,5.8cqw,55px) Georgia,serif;text-shadow:0 1px 16px #031222}
+figcaption span{display:block;font:10px/2 system-ui,sans-serif;letter-spacing:.25em;color:var(--g)}
+section{padding:3% 5% 4%}
+label{display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,3cqw,17px)}
+output{font-variant-numeric:tabular-nums;color:var(--g)}
+input[type=range]{appearance:none;background:linear-gradient(90deg,var(--g) var(--v),#415466 var(--v));width:100%;height:5px;border-radius:5px;display:block;margin:14px 0 18px;cursor:ew-resize}
+input::-webkit-slider-thumb{appearance:none;background:#ffe3ab;box-shadow:0 0 1px 3px #c7995d3d,0 0 11px #ce963ba1;width:15px;height:15px;border-radius:50%}
+input::-moz-range-thumb{background:#ffe3ab;width:15px;height:15px;border:none;border-radius:50%}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;margin:0 0 13px}
+dl div+div{border-left:1px solid #ffffff25;padding-left:12%}
+dt,small{font-size:clamp(11px,2.5cqw,14px);color:var(--muted)}
+dd{margin:2px 0 0;font-size:12px}
+b{font:normal clamp(20px,5cqw,32px) Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+footer{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+select{font:inherit;background:#162c40;color:#f3d298;border:1px solid #38516a;border-radius:6px;padding:4px 7px}
+:focus-visible{outline:2px solid #ffe2aa;outline-offset:4px}
+@container(max-width:370px){canvas{aspect-ratio:2.1}section{padding-top:12px}dt{letter-spacing:0}footer{gap:5px}figcaption span{letter-spacing:.12em}figcaption{top:9%}}
+</style>
+<main>
+<figure><canvas width="1350" height="550" aria-label="面向北天极的星轨示意图，拖动滑块可改变拍摄时间"></canvas>
+<figcaption>Star Trails<span>北天星轨 &nbsp; / &nbsp; 模拟</span></figcaption></figure>
+<section>
+<label for="minutes">拍摄时长 <output for="minutes"></output></label>
+<input id="minutes" type="range" min="10" max="240" value="45" step="5">
+<dl aria-live="polite">
+<div><dt>星轨转角</dt><dd><b id="angle"></b> °</dd></div>
+<div><dt>拍摄张数</dt><dd><b id="frames"></b> 张</dd></div>
+<div><dt>延时成片</dt><dd><b id="clip"></b> 秒</dd></div>
+</dl>
+<footer><label><select aria-label="拍摄间隔"><option value="10">每 10 秒一张</option><option value="15" selected>每 15 秒一张</option><option value="30">每 30 秒一张</option></select></label><small>按 25 帧 / 秒合成 · 不计额外间隔</small></footer>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.width,H=canvas.height;
+const axis=[876,231],tau=Math.PI*2;
+let seed=2793;
+function rand(){return (seed=seed*16807%2147483647)/2147483647}
+function buffer(){const c=document.createElement('canvas');c.width=W;c.height=H;return c.getContext('2d',{willReadFrequently:true})}
+const sky=buffer(),hills=buffer();
+const grad=sky.createLinearGradient(0,0,0,H);
+for(const [v,k] of [[0,'#061123'],[.45,'#17355a'],[.68,'#2d5d77'],[.83,'#a28078'],[.97,'#f6af61']])grad.addColorStop(v,k)
+sky.fillStyle=grad;sky.fillRect(0,0,W,H);
+function glow(ctx,x,y,r,c){const a=ctx.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,c);a.addColorStop(1,'transparent');ctx.fillStyle=a;ctx.fillRect(x-r,y-r,r*2,r*2)}
+glow(sky,20,0,545,'#081924fa');glow(sky,900,250,400,'#2875a44f');
+for(let i=0;i<9200;i++){const x=rand()*W,y=rand()*H;sky.fillStyle='rgba(215,226,250,'+(rand()**3*.65)+')';sky.fillRect(x,y,1.2,1.2)}
+const stars=Array.from({length:1480},()=>{let r=Math.sqrt(rand())*940,a=rand()*tau,b=rand()**4;return [r,a,b,rand()<.24?'#ffd098':rand()<.44?'#b9e1ff':'#fff5e1']})
+function line(ctx,pts,c){ctx.beginPath();for(const [x,y] of pts)ctx.lineTo(x,y);ctx.closePath();ctx.fillStyle=c;ctx.fill()}
+const peaks=[[0,.2,.45,.59,.41,.35,.21,.1,.14,.3,.15,.27,.54,.7,.64],[.43,.52,.57,.42,.49,.28,.14,.24,.13,.1,.28,.35,.34,.51,.4],[.64,.54,.47,.38,.26,.33,.26,.18,.22,.24,.15,.29,.43,.52,.56],[.25,.24,.17,.16,.13,.1,.1,.14,.21,.27,.33,.38,.45,.4,.47]]
+peaks.forEach((shape,j)=>{
+ let edge=[],a=0,n=0;const c=['#334461','#1f334a','#102439','#071321'][j]
+ for(let x=0;x<=W;x++){let p=x/W*(shape.length-1),i=Math.floor(p);a=.97*a+(rand()-.5)*3;n=.7*n+(rand()-.5)*3;
+ const y=475+13*j-((1-p+i)*shape[i]+(p-i)*(shape[i+1]||0))*253+a+n
+ edge.push([x,y]);
+ if(j>1&&rand()<.26){let h=4+Math.pow(rand(),3)*(j===3?68:33);if(x>780&&x<1100)h*=.28;for(let k=0;k<4;k++){let l=.06*h*(k+1);line(hills,[[x-l,y+1-k*h*.185],[x+l,y+1-k*h*.185],[x,y-h*(.47+k*.175)]],c)}}
+ }
+ line(hills,[[0,H],...edge,[W,H]],c)
+})
+hills.fillStyle='#050d17';hills.beginPath();hills.ellipse(935,536,382,74,-.11,0,tau);hills.fill()
+glow(hills,932,458,120,'#feb55757');glow(hills,928,455,44,'#ff9d4d9c')
+line(hills,[[875,467],[914,418],[948,463]],'#ffcd74');line(hills,[[914,418],[955,416],[997,458],[948,463]],'#d57434');line(hills,[[890,465],[914,420],[920,464]],'#fff3bd');line(hills,[[914,422],[940,464],[917,464]],'#9e4725')
+function update(){
+ const m=Number($('#minutes').value),d=Number($('select').value),n=m*60/d,deg=m*360/1436.07;
+ $('#minutes').style.setProperty('--v',((m-10)/230*100)+'%');
+ $('output').textContent=m+' 分钟';$('#angle').textContent=deg.toFixed(1);$('#frames').textContent=n;$('#clip').textContent=(n/25).toFixed(1);
+ g.drawImage(sky.canvas,0,0);g.globalCompositeOperation='lighter';g.lineCap='round'
+ for(const [r,a,b,c] of stars){
+   let x=axis[0]+r*Math.cos(a),y=axis[1]+r*Math.sin(a)
+   g.strokeStyle=c;g.lineWidth=.55+b*1.85;g.globalAlpha=(.12+.69*b)*(x<480&&y<170?.28:1)
+   g.beginPath();g.arc(...axis,r,a-deg*tau/360,a);g.stroke()
+   if(b>.86)glow(g,x,y,6,'#78bafa90')
+ }
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';g.drawImage(hills.canvas,0,0)
+}
+$('#minutes').oninput=update;$('select').onchange=update;update()
+</script>
+</html>

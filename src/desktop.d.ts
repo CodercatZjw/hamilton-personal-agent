@@ -6,6 +6,7 @@ interface DesktopSettings {
 
 interface Window {
   desktop?: {
+    readonly isDemo: boolean
     readonly isMac: boolean
     close: () => void
     minimize: () => void

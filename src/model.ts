@@ -23,6 +23,10 @@ export function download(blob: Blob, name: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
 }
+export interface Connection {
+  target: string
+  label: string
+}
 export interface RecordItem {
   id: string
   section: LibrarySection
@@ -35,6 +39,8 @@ export interface RecordItem {
   marked: boolean
   updated: number
   ui?: { html: string; label: string }
+  links?: Connection[]
+  ideaId?: string
 }
 type Settings = {
   name: string
@@ -97,10 +103,10 @@ export const recordTypes: Record<LibrarySection, Settings> = {
     detail: '链接或访问方式',
   },
   knowledge: {
-    name: 'Misc 卡片',
+    name: '收藏卡片',
     title: '卡片标题',
     description: '收录交互界面、数据、摘录和对话洞见…',
-    tags: ['数据', 'Intelligent UI', '摘录', '对话洞见', '其他'],
+    tags: ['Intelligent UI', '数据', '摘录', '对话洞见', '其他'],
     detail: '来源、链接或出处',
   },
 }

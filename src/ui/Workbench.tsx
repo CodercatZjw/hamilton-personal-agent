@@ -706,10 +706,10 @@ export function Workbench({
   return (
     <main hidden={!visible} className="workbench" data-keys="board">
       <PageHeader
-        title="工作台"
+        title="白板"
         description={
           <>
-            <span>自由白板</span>
+            <span>另存为 .cabinet 可保留白板和附件</span>
             <i />
             {selection.length
               ? '已选 ' + selection.length + ' / ' + cards.length + ' 项'

@@ -110,11 +110,11 @@ export function TitleBar({
   return (
     <header className="titlebar">
       <span className="edition">
-        Codex Vibe <i /> 实验版
+        个人工作台 <i /> {window.desktop?.isDemo ? '演示 · 退出重置' : '本机'}
       </span>
       <button className="searchbox" onClick={localSearch}>
         <Search />
-        <span>搜索卡片、对话、项目、记忆…</span>
+        <span>搜索待办、想法、卡片、联系人…</span>
         <kbd>{modifier} K</kbd>
       </button>
       <div className="dropdown">

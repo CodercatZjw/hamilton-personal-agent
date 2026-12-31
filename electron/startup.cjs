@@ -2,8 +2,8 @@ const { app, shell } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const name = 'The Cabinet'
-const appId = 'local.cabinet.codexvibe'
+const name = 'The Cabinet Workspace'
+const appId = 'local.cabinet.workspace'
 // Chromium exposes positional arguments in launchItems[].args, excluding switches.
 const loginFlag = 'cabinet-start-at-login'
 const args = [loginFlag]
@@ -11,7 +11,7 @@ const args = [loginFlag]
 function ownsDesktopLink(link, home) {
   return (
     link.appUserModelId === appId &&
-    /^app-[a-f0-9]{16}[\\/]The Cabinet\.exe$/i.test(path.relative(home, link.target))
+    /^app-[a-f0-9]{16}[\\/]The Cabinet Workspace\.exe$/i.test(path.relative(home, link.target))
   )
 }
 

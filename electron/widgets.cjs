@@ -1,4 +1,4 @@
-const { app, ipcMain, protocol, shell } = require('electron')
+const { app, ipcMain, protocol, shell, session } = require('electron')
 const { randomUUID } = require('node:crypto')
 const inlineRuntime = require('./inline-runtime.cjs')
 
@@ -24,7 +24,7 @@ function isHost(event) {
   return !!event.senderFrame && event.senderFrame === event.sender.mainFrame
 }
 app.whenReady().then(() => {
-  protocol.handle(scheme, (request) => {
+  const handler = (request) => {
     const frame = frames.get(request.url)
     if (!frame) return new Response('Card unavailable', { status: 404 })
     return new Response(frame.html + inlineRuntime, {
@@ -38,7 +38,9 @@ app.whenReady().then(() => {
           'camera=(), microphone=(), geolocation=(), display-capture=(), clipboard-read=(), clipboard-write=(), usb=(), serial=(), hid=()',
       },
     })
-  })
+  }
+  protocol.handle(scheme, handler)
+  if (process.argv.includes('--demo')) session.fromPartition('cabinet-demo').protocol.handle(scheme, handler)
 })
 
 ipcMain.handle('misc:mount', (event, html) => {

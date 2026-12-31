@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import {
   ArrowDownAZ,
   ArrowUpDown,
+  ArrowRight,
   CalendarDays,
   Check,
   CheckSquare2,
@@ -9,6 +10,7 @@ import {
   Copy,
   Grid2X2,
   List,
+  Network as NetworkIcon,
   NotebookPen,
   Pause,
   Pencil,
@@ -29,6 +31,8 @@ import { Dialog, Empty, PageHeader } from './Shared'
 import type { StorageStatus } from '../misc/storage'
 import { MiscGrid, ImportButton } from '../misc/MiscGrid'
 import { htmlFile, readHtml, miscText, uiType, maxHtmlBytes } from '../misc/content'
+import { ConnectionEditor, Network, OpenResource, Related } from './Network'
+import { indexRecords } from '../connections'
 
 interface Props {
   section: LibrarySection
@@ -43,13 +47,14 @@ interface Props {
 }
 
 export interface RecordEditorProps {
+  entries: RecordItem[]
   item: RecordItem
   save: (item: RecordItem) => void
   close: () => void
   remove: (id: string) => void
   existing: boolean
 }
-export function RecordEditor({ item, save, close, remove, existing }: RecordEditorProps) {
+export function RecordEditor({ item, entries, save, close, remove, existing }: RecordEditorProps) {
   const [draft, set] = useState(item)
   const [deleting, confirmDelete] = useState(false)
   const type = recordTypes[item.section]
@@ -167,8 +172,11 @@ export function RecordEditor({ item, save, close, remove, existing }: RecordEdit
             onChange={(e) => change({ body: e.target.value })}
           />
         </label>
+        {(item.section === 'network' || item.section === 'resources') &&
+          <ConnectionEditor draft={draft} entries={entries} change={(links) => change({ links })} />}
         <p className="help">
-          {type.mode === 'timer' ? '实验版仅记录安排，不会后台执行或推送提醒。' : '记录仅在本次会话中保留。'}
+          {type.mode === 'timer' ? '仅记录安排，不会后台执行或推送提醒。'
+            : window.desktop?.isDemo ? '演示数据仅用于试用，退出演示后重置。' : '记录保存在本机。'}
         </p>
         <footer className="actions">
           {existing && (
@@ -211,7 +219,11 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
   const [filter, setFilter] = useState('全部')
   const [q, setQ] = useState('')
   const [alpha, sort] = useState(false)
-  const [grid, setGrid] = useState(['projects', 'ideas', 'network', 'knowledge'].includes(section))
+  const [view, setView] = useState(section === 'network' ? 'map' :
+    ['projects', 'ideas', 'resources', 'knowledge'].includes(section) ? 'grid' : 'list')
+  const grid = view === 'grid'
+  const directory = section === 'network' || section === 'resources'
+  const index = indexRecords(entries)
   const page = useRef<HTMLElement>(null)
   const type = recordTypes[section]
   const tasks = type.mode === 'task'
@@ -233,14 +245,15 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
       return (
         (!starred || r.marked) &&
         (filter === '全部' || filter === kind) &&
-        (detailText(r) + ' ' + kind).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
+        [detailText(r), r.tag, kind, index.terms(r)].join(' ').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
       )
     })
     .sort((a, b) => {
       if (alpha) return a.title.localeCompare(b.title, 'zh-CN')
       const mark = Number(b.marked) - Number(a.marked)
       if (tasks || timer)
-        return -mark || (a.date || 'z').localeCompare(b.date || 'z') || b.updated - a.updated
+        return -mark || (a.date || 'z').localeCompare(b.date || 'z') ||
+          type.tags.indexOf(b.tag) - type.tags.indexOf(a.tag) || b.updated - a.updated
       return mark || b.updated - a.updated
     })
   const add = () => edit(createRecord(section, filter !== '全部' && !tasks && !timer ? { tag: filter } : {}))
@@ -256,7 +269,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
     setQ('')
     showStarred(false)
     setFilter('全部')
-    selection.set(values.map((r) => r.id))
+    if (view !== 'map') selection.set(values.map((r) => r.id))
     page.current?.focus({ preventScroll: true })
     requestAnimationFrame(() =>
       page.current?.querySelector('.entry[data-selected="true"]')?.scrollIntoView({ block: 'nearest' }),
@@ -264,8 +277,14 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
     notify('已添加 ' + values.length + ' 条记录 · ' + modifier + '+Z 撤销')
     return true
   }
-  const duplicate = (items: RecordItem[]) =>
-    append(items.map((r) => ({ ...r, id: uid(), updated: Date.now() })))
+  function duplicate(items: RecordItem[]) {
+    // Remap links inside a copied group without disturbing external links.
+    const ids = new Map(items.map((r) => [r.id, uid()]))
+    return append(items.map((r) => ({
+      ...r, id: ids.get(r.id)!, updated: Date.now(),
+      links: r.links?.map((link) => ({ ...link, target: ids.get(link.target) ?? link.target })),
+    })))
+  }
   async function importHTML(files: File[]) {
     if (!files.length) return
     try {
@@ -302,14 +321,14 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
         }),
       )
     append(values)
-    if (files.length) notify('已粘贴文字和文件名 · 原附件可粘贴到工作台')
+    if (files.length) notify('已粘贴文字和文件名 · 原附件可粘贴到白板')
   }
   useCommands('records', {
     selection: { kind: 'records', items: selected },
     notify,
     clear,
     paste,
-    all: selection.all,
+    all: view === 'map' ? undefined : selection.all,
     duplicate: () => duplicate(selected),
     undo: (back) => {
       clear()
@@ -379,11 +398,9 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
       <PageHeader
         title={item.name}
         description={
-          misc ? (
+          storage !== 'saved' ? (
             <span className="store-state" data-status={storage}>
-              {storage === 'saved'
-                ? '已保存到本机'
-                : storage === 'saving'
+              {storage === 'saving'
                   ? '正在保存…'
                   : '本机存储失败，仅本次会话可用'}
             </span>
@@ -405,7 +422,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
             <input
               type="search"
               aria-label="筛选本页"
-              placeholder={misc ? '搜索卡片、数据和来源' : '搜索本页'}
+              placeholder={misc ? '搜索卡片、数据和来源' : directory ? '搜索姓名、渠道或关系' : '搜索本页'}
               value={q}
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
@@ -423,7 +440,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
             {selected.length ? '已选 ' + selected.length + ' / ' : '共 '}
             {filtered.length} {section === 'network' ? '位' : misc ? '张' : '条'}
           </span>
-          {misc && (
+          {!tasks && !timer && (
             <button
               className="icon-button"
               title="只看星标"
@@ -445,15 +462,21 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
             {alpha ? <ArrowDownAZ /> : <ArrowUpDown />}
           </button>
           <i />
+          {directory && (
+            <button className="icon-button" title="关系图" aria-pressed={view === 'map'}
+              onClick={() => { clear(); setView('map') }}>
+              <NetworkIcon />
+            </button>
+          )}
           <button
             className="icon-button"
             title="列表视图"
-            aria-pressed={!grid}
-            onClick={() => setGrid(false)}
+            aria-pressed={view === 'list'}
+            onClick={() => setView('list')}
           >
             <List />
           </button>
-          <button className="icon-button" title="卡片视图" aria-pressed={grid} onClick={() => setGrid(true)}>
+          <button className="icon-button" title="卡片视图" aria-pressed={grid} onClick={() => setView('grid')}>
             <Grid2X2 />
           </button>
         </div>
@@ -520,6 +543,8 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
               </button>
             )}
           </Empty>
+        ) : view === 'map' ? (
+          <Network contacts={filtered} index={index} edit={edit} notify={notify} />
         ) : (
           <div className={'records ' + (grid ? 'grid' : 'list')}>
             {filtered.map((r) => {
@@ -586,6 +611,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
                   </header>
                   {r.detail && <div className="detail">{r.detail}</div>}
                   {r.body && <p>{r.body}</p>}
+                  <Related record={r} index={index} edit={edit} />
                   {type.mode === 'project' && (
                     <div className="progress">
                       <progress value={r.progress} max={100} /> {r.progress}%
@@ -601,6 +627,11 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
                     ) : (
                       <span>{stamp(r.updated)}</span>
                     )}
+                    {section === 'ideas' && <button className="text-link" title="从这条想法创建待办"
+                      onClick={() => edit(createRecord('tasks', { title: r.title, body: r.body, ideaId: r.id }))}>
+                      <ArrowRight /> 转待办
+                    </button>}
+                    <OpenResource item={r} notify={notify} />
                     <button
                       className="icon-button"
                       title={'复制记录 (' + modifier + '+C)'}
@@ -614,7 +645,7 @@ export function SectionPage({ section, entries, edit, save, change, undo, pin, n
                     >
                       <Copy />
                     </button>
-                    <button className="icon-button" title="放到工作台" onClick={() => pin(detailText(r))}>
+                    <button className="icon-button" title="放到白板" onClick={() => pin(detailText(r))}>
                       <StickyNote />
                     </button>
                     <button className="icon-button" title="编辑" onClick={() => edit(r)}>

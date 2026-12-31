@@ -1,7 +1,7 @@
 {
   "name": "the-cabinet",
   "version": "0.1.0",
-  "description": "Hamilton 主题个人 AI Agent 工作台",
+  "description": "The Cabinet 个人工作台 · Hamilton",
   "author": "The Cabinet",
   "private": true,
   "type": "module",
@@ -10,6 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "icons": "node scripts/create-platform-icons.cjs",
     "start": "npm run build && electron .",
+    "demo": "npm run build && electron . --demo",
+    "test:smoke": "npm run build && node scripts/smoke.cjs",
     "desktop:win": "node scripts/desktop-build.cjs",
     "package": "npm run build && electron-builder --publish never",
     "prepackage:win": "npm run icons",

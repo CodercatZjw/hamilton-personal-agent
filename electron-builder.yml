@@ -1,7 +1,6 @@
-appId: local.cabinet.codexvibe
-productName: The Cabinet - Codex Vibe
+appId: local.cabinet.workspace
+productName: The Cabinet Workspace
 asar: true
-afterAllArtifactBuild: ./scripts/desktop-build.cjs
 directories:
   output: release/experiment
 files:
@@ -13,7 +12,7 @@ win:
   icon: build/icon.ico
   target: portable
 portable:
-  artifactName: The Cabinet - Codex Vibe.exe
+  artifactName: The Cabinet Workspace.exe
   # In electron-builder 26.18, true leaves UNPACK_DIR_NAME unset. Each
   # launch uses its own $PLUGINSDIR so a second launch cannot clean up
   # files still needed by the first instance waiting in the tray.
